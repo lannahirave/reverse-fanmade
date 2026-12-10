@@ -7,5 +7,5 @@
   </PropertyGroup>
   <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
   <ItemGroup><Compile Include="../../traffic/*.cs" Link="Traffic/%(Filename)%(Extension)" /></ItemGroup>
-  <ItemGroup><PackageReference Include="Serilog.Sinks.File" Version="7.0.0" /></ItemGroup>
+  <ItemGroup><PackageReference Include="Serilog.Sinks.File" Version="8.0.0" /></ItemGroup>
 </Project>

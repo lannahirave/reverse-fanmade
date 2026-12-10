@@ -58,8 +58,8 @@ Linux x64. The relay is published for Windows x64 and Linux x64, including
 Steam Deck desktop mode. Extract the appropriate package ZIP and follow the
 [setup guide](SETUP.md). Run `Relay.Avalonia.exe` on Windows or
 `Relay.Avalonia` on Linux. If Linux does not preserve the executable bit, run
-`chmod +x Relay.Avalonia` once. The source checkout still requires the .NET
-SDK.
+`chmod +x Relay.Avalonia` once. The source checkout requires a .NET 10.0 SDK,
+version 10.0.405 or a later 10.0 release.
 
 The manually triggered GitHub Actions workflow builds the four self-contained
 packages and attaches them to a tagged GitHub release:

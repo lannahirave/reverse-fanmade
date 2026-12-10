@@ -7,12 +7,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <Compile Include="../traffic/*.cs" Link="Traffic/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Persistence/Schema/001_saves.sql;contract.json;responses.json" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SQLite" Version="3.55.0" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Start-Backend.cmd;Start-FieldTest.ps1" CopyToPublishDirectory="PreserveNewest" />
@@ -25,7 +26,6 @@
     <Content Remove="artifacts/**" />
     <None Remove="artifacts/**" />
     <Content Update="appsettings.json;contract.json;responses.json" ExcludeFromSingleFile="false" />
-    <Content Update="global.json" CopyToPublishDirectory="Never" />
     <None Update="Start-Backend.cmd;Start-FieldTest.ps1" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Provider.Tests" /></ItemGroup>

@@ -64,15 +64,14 @@ build-windows:
           throw "The .NET 10 SDK must be installed on the Windows runner."
       }
 
-      $sdks = & dotnet --list-sdks
+      & dotnet --list-runtimes
+      $sdkVersion = & dotnet --version
 
-      $dotnet10 = $sdks | Where-Object { $_ -match '^10\.' }
-
-      if (-not $dotnet10) {
-          throw "The .NET 10 SDK must be installed on the Windows runner. Found: $($sdks -join '; ')"
+      if ($LASTEXITCODE -ne 0) {
+          throw "The .NET SDK required by global.json must be installed on the Windows runner. Found: $((& dotnet --list-sdks) -join '; ')"
       }
 
-      Write-Host "Found .NET 10 SDK: $dotnet10"
+      Write-Host "Using .NET SDK: $sdkVersion"
 
       Invoke-Step 'Build backend' { dotnet build backend/ReVerse.Capture.csproj --configuration Release }
       Invoke-Step 'Build backend provider tests' { dotnet build provider-tests/Provider.Tests.csproj --configuration Release }
@@ -105,6 +104,9 @@ publish-linux:
   script:
     - |
       set -euo pipefail
+
+      dotnet --version
+      dotnet --list-runtimes
 
       rm -rf artifacts/backend
       dotnet publish backend/ReVerse.Capture.csproj --disable-build-servers --configuration Release --runtime linux-x64 --self-contained true -p:UseSharedCompilation=false -p:NuGetAudit=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output artifacts/backend

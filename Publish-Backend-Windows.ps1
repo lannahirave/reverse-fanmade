@@ -18,6 +18,7 @@ if ([IO.Path]::GetDirectoryName($stagingDirectory) -ne $artifactsRoot) {
     throw "Invalid backend staging directory: $stagingDirectory"
 }
 
+Push-Location -LiteralPath $repositoryRoot
 try {
     dotnet publish "$repositoryRoot\backend\ReVerse.Capture.csproj" `
         --disable-build-servers `
@@ -51,6 +52,7 @@ try {
     Write-Output (Join-Path $outputDirectory $expectedExecutable)
 }
 finally {
+    Pop-Location
     if (Test-Path -LiteralPath $stagingDirectory) {
         Remove-Item -LiteralPath $stagingDirectory -Recurse -Force
     }

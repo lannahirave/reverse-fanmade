@@ -13,7 +13,7 @@ on `127.0.0.1:5080`; the relay connects to the host through ZeroTier.
 
 The published packages are self-contained, so a player does not need to
 install .NET. Extract the entire package before running it. Source builds
-require the .NET 10 SDK.
+require a .NET 10.0 SDK, version 10.0.405 or a later 10.0 release.
 
 The Avalonia relay runs on Windows and Linux. Click **Host backend** to expand
 its hosting controls. Windows hosts select the folder containing
