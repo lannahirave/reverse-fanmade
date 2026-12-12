@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 
 namespace ReVerse.Capture.Matchmaking;
@@ -30,6 +31,10 @@ public sealed class GameSessionRegistry
         public int Capacity { get; } = capacity;
         public DateTimeOffset Deadline { get; } = deadline;
         public long Created { get; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        public long CreatedAt { get; } = Stopwatch.GetTimestamp();
+        public long? LastJoinedAt { get; set; }
+        public long? SignalingRequestedAt { get; set; }
+        public bool SignalingBlockedReported { get; set; }
         public long Sequence { get; set; } = 1;
         public bool JoinDisabled { get; set; }
         public bool UseCrossPlay { get; set; }

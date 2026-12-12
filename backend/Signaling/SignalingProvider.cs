@@ -26,9 +26,11 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         if (!options.Enabled) { Log.ForContext("UserFacing", true).Information("Player connection support is disabled in settings."); return; }
         host = new DtlsUdpHost(IPAddress.Parse(options.BindAddress), options.Port, options.MaxConnections,
             options.HandshakeTimeoutSeconds, directory.LookupPsk,
-            (identity, transport, token) => Connected(identity, transport, token, null), HostStage,
+            (_, _, _) => { }, HostStage,
             datagramLog: (direction, remote, bytes) =>
             {
+                if (udp is not { Enabled: true } && !detailed.IsActive) return;
+                var captured = bytes.ToArray();
                 endpoints.TryGetValue(remote.ToString(), out var owner);
                 var sending = direction == "backendToClient" && activeSends.TryGetValue(remote.ToString(), out var send) ? send : default;
                 udp?.Record(direction == "clientToBackend" ? "datagram_received" : "datagram_sent",
@@ -37,19 +39,24 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     direction == "clientToBackend" ? "backend" : owner.Account ?? remote.ToString(), sending.Id,
                     details: new { direction, wireSequence = sending.Sequence == 0 ? (ulong?)null : sending.Sequence,
                         attempt = sending.Attempt == 0 ? (int?)null : sending.Attempt, remoteAddress = remote.Address.ToString(), remotePort = remote.Port,
-                        localAddress = options.BindAddress, localPort = options.Port }, bytes: bytes, payloadKind: "datagram");
+                        localAddress = options.BindAddress, localPort = options.Port }, bytes: captured, payloadKind: "datagram");
                 detailed.Write("udpDatagram", new
                 {
                     direction, remoteAddress = remote.Address.ToString(), remotePort = remote.Port,
-                    localPort = options.Port, payload = DetailedTrafficLog.Payload(bytes.Span)
-                });
-            }, connectedEndpoint: (identity, transport, token, remote) =>
+                    localPort = options.Port, payload = new TrafficPayload(captured)
+                }, captured.Length);
+            }, connectedEndpoint: (identity, transport, token, info) =>
             {
-                try { Connected(identity, transport, token, remote); }
-                finally { endpoints.TryRemove(remote.ToString(), out _); }
+                try { Connected(identity, transport, token, info); }
+                finally { endpoints.TryRemove(info.RemoteEndPoint.ToString(), out _); }
             },
-            peerEvent: (remote, stage) => udp?.Record(stage, sender: remote.ToString(), recipient: "backend",
-                details: new { remoteAddress = remote.Address.ToString(), remotePort = remote.Port, localPort = options.Port }));
+            peerEvent: (remote, stage) =>
+            {
+                udp?.Record(stage, sender: remote.ToString(), recipient: "backend",
+                    details: new { remoteAddress = remote.Address.ToString(), remotePort = remote.Port, localPort = options.Port });
+                if (detailed.IsActive)
+                    detailed.Write("signalingTransport", new { stage, remoteAddress = remote.Address.ToString(), remotePort = remote.Port });
+            });
         await host.StartAsync(cancellationToken);
         directory.SetListening(true);
         Log.ForContext("UserFacing", true).Information("Player connection support is listening on UDP port {Port}.", options.Port);
@@ -102,15 +109,19 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
             Audit("transport", null, null, null, new { stage, eventCount = number });
     }
 
-    private void Connected(byte[] identity, DtlsTransport transport, CancellationToken stopping, IPEndPoint? remote)
+    private void Connected(byte[] identity, DtlsTransport transport, CancellationToken stopping, DtlsPeerInfo info)
     {
+        var remote = info.RemoteEndPoint;
+        var authenticated = Stopwatch.GetTimestamp();
         string connection = Guid.NewGuid().ToString("N")[..12];
-        var peer = directory.Attach(identity, connection);
+        var peer = directory.Attach(identity, connection, info.Signal);
         if (peer is null)
         {
             Audit("association_rejected", connection, null, null, new { reason = "expired_or_duplicate_identity" });
             udp?.Record("association_rejected", connection, sender: remote?.ToString(), recipient: "backend",
                 details: new { reason = "expired_or_duplicate_identity" });
+            detailed.Write("signalingClosed", new { connection, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
+                reason = "expired_or_duplicate_identity" });
             return;
         }
         if (remote is not null) endpoints[remote.ToString()] = (connection, peer.Session, peer.Account);
@@ -118,6 +129,17 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
             details: new { remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
                 peerNumber = peer.Number, nonce = peer.Nonce, representative = peer.Representative,
                 members = peer.Peers.Select(p => new { p.Account, p.Number, p.Nonce }).ToArray() });
+        var timing = new SignalingTiming();
+        var milestones = new HashSet<string>(StringComparer.Ordinal);
+        void Milestone(string stage)
+        {
+            if (milestones.Add(stage)) detailed.Write("signalingMilestone", new { stage, connection, session = peer.Session, account = peer.Account,
+                sinceAuthenticatedMs = LatencyWindow.ElapsedMs(authenticated) });
+        }
+        detailed.Write("signalingConnected", new { connection, session = peer.Session, account = peer.Account, number = peer.Number,
+            players = peer.Peers.Count, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
+            handshakeMs = Math.Round(info.HandshakeDuration.TotalMilliseconds, 3) });
+        var closeReason = "session_unavailable";
         var deliveries = new Dictionary<ulong, SignalingDelivery>();
         long received = 0, sent = 0, forwarded = 0;
         long payloadRecords = 0, secondaryPayloads = 0;
@@ -126,6 +148,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         var conversation = new SignalingConversation(options, directory, peer, connection, stage =>
         {
             udp?.Record(stage, connection, peer.Session, peer.Account, "backend");
+            Milestone(stage);
             if (stage == "peer_payload_forwarded")
             {
                 if (++forwarded > 16 && forwarded % 100 != 0) return;
@@ -158,6 +181,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                 var origin = delivery ?? deliveries.GetValueOrDefault(packet.Sequence);
                 if (remote is not null && udp is { Enabled: true })
                     activeSends[remote.ToString()] = (origin?.ForwardingId, packet.Sequence, packet.Attempt);
+                var sending = Stopwatch.GetTimestamp();
                 try { transport.Send(packet.Bytes.Span); }
                 catch (IOException error)
                 {
@@ -173,11 +197,16 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     peer.Session, origin?.SenderAccount ?? "backend", peer.Account, origin?.ForwardingId,
                     new { packet.Sequence, packet.Attempt, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port },
                     packet.Bytes, "wire_out");
-                detailed.Write("signalingPlaintext", new
+                if (packet.IsRetransmission) timing.Retransmissions++;
+                if (detailed.IsActive)
                 {
-                    direction = "backendToClient", connection, session = peer.Session, account = peer.Account,
-                    payload = DetailedTrafficLog.Payload(packet.Bytes.Span)
-                });
+                    timing.Send.AddSince(sending);
+                    detailed.Write("signalingPlaintext", new
+                    {
+                        direction = "backendToClient", connection, session = peer.Session, account = peer.Account,
+                        payload = DetailedTrafficLog.Payload(packet.Bytes.Span)
+                    }, packet.Bytes.Length);
+                }
                 sent++;
                 if (sent <= 32 || packet.IsRetransmission && packet.Attempt is 2 or 5 or 10)
                     Audit("packet_sent", connection, peer.Session, peer.Account,
@@ -186,17 +215,28 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         }
         try
         {
+            var backlog = false;
             Audit("dtls_authenticated", connection, peer.Session, peer.Account, new { peer.Number });
             while (!stopping.IsCancellationRequested && directory.IsAttached(peer.Session, peer.Account, connection))
             {
-                int length = transport.Receive(buffer, 0, buffer.Length, 100);
+                int length = transport.ReceivePending(buffer, 0, buffer.Length);
+                if (length < 0 && info.WaitForActivity(backlog ? 0 : 100))
+                    length = transport.Receive(buffer, 0, buffer.Length, 1);
+                backlog = false;
+                var active = detailed.IsActive;
                 if (length > 0)
                 {
-                    detailed.Write("signalingPlaintext", new
+                    var processing = Stopwatch.GetTimestamp();
+                    var arrived = info.LastArrival();
+                    if (active)
                     {
-                        direction = "clientToBackend", connection, session = peer.Session, account = peer.Account,
-                        payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
-                    });
+                        if (arrived != 0) timing.Receive.Add(Stopwatch.GetElapsedTime(arrived, processing).TotalMilliseconds);
+                        detailed.Write("signalingPlaintext", new
+                        {
+                            direction = "clientToBackend", connection, session = peer.Session, account = peer.Account,
+                            payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
+                        }, length);
+                    }
                     udp?.Record("plaintext_received", connection, peer.Session, peer.Account, "backend",
                         bytes: buffer.AsMemory(0, length), payloadKind: "wire_in");
                     received++;
@@ -204,6 +244,8 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     udp?.Record("packet_parsed", connection, peer.Session, peer.Account, "backend",
                         details: new { result.Packet.Sequence, result.IsDuplicate, assembledApplications = result.Applications.Count,
                             wire.BufferedFragmentCount, wire.BufferedBytes });
+                    if (active)
+                        foreach (var roundTrip in result.RoundTrips) timing.RoundTrip.Add(roundTrip.TotalMilliseconds);
                     foreach (var sequence in result.AcknowledgedSequences)
                     {
                         deliveries.Remove(sequence, out var original);
@@ -234,24 +276,35 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                             new { application.Family, application.Operation, application.Qualifier, application.Routing, application.Auxiliary,
                                 completingPacketSequence = result.Packet.Sequence }, application.Body,
                             application.Family == 1 ? "registration" : "bytes");
-                        conversation.Application(application.Family, application.Operation, application.Qualifier, application.Body, forwardingId);
+                        conversation.Application(application.Family, application.Operation, application.Qualifier, application.Body, forwardingId, arrived);
                     }
+                    if (active) timing.Processing.AddSince(processing);
                 }
                 if (Stopwatch.GetElapsedTime(lastPacket) > TimeSpan.FromSeconds(options.IdleTimeoutSeconds))
                     throw new WireFormatException("Authenticated connection idle deadline exceeded.");
                 if (wire.IsBound)
                 {
+                    if (active) timing.Observe(directory.DeliveryStatus(peer.Session, peer.Account, connection));
                     int drained = 0;
                     while (drained++ < 32 && directory.Dequeue(peer.Session, peer.Account, connection) is { } item)
                     {
+                        if (active) timing.DeliveryQueue.AddSince(item.QueuedAt);
                         udp?.Record("delivery_dequeued", connection, peer.Session, item.SenderAccount ?? "backend", peer.Account,
                             item.ForwardingId, new { item.Family, item.Operation, item.Qualifier, item.Descriptor }, item.Body);
                         Send(wire.SendApplication(new(item.Family, item.Operation, item.Qualifier, 0, 0, item.Body), item.Descriptor), item);
+                        if (active && item.ArrivedAt != 0) timing.ForwardTotal.AddSince(item.ArrivedAt);
                     }
+                    backlog = drained > 32;
                     Send(wire.Tick());
                 }
                 if (Stopwatch.GetElapsedTime(lastSummary) > TimeSpan.FromSeconds(5))
                 {
+                    if (active) detailed.Write("signalingTiming", timing.Report(connection, peer, LatencyWindow.ElapsedMs(lastSummary), received, sent, forwarded, final: false));
+                    else
+                    {
+                        timing.Observe(directory.DeliveryStatus(peer.Session, peer.Account, connection));
+                        timing.Reset(received, sent, forwarded);
+                    }
                     Audit("traffic_summary", connection, peer.Session, peer.Account,
                         new { received, sent, forwarded, payloadRecords, secondaryPayloads, wire.RetainedPacketCount, wire.BufferedFragmentCount, wire.BufferedBytes });
                     lastSummary = Stopwatch.GetTimestamp();
@@ -260,17 +313,19 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         }
         catch (WireFormatException exception)
         {
-
+            closeReason = "protocol_rejected: " + exception.Message;
             udp?.Record("protocol_rejected", connection, peer.Session, peer.Account, "backend", details: new { reason = exception.Message });
             Audit("protocol_rejected", connection, peer.Session, peer.Account, new { reason = exception.Message, received, sent });
         }
         catch (IOException exception)
         {
+            closeReason = "transport_closed";
             udp?.Record("dtls_closed", connection, peer.Session, peer.Account, "backend", details: new { reason = exception.GetType().Name });
             Audit("dtls_closed", connection, peer.Session, peer.Account, new { reason = exception.GetType().Name, received, sent });
         }
         catch (Exception exception)
         {
+            closeReason = exception.GetType().Name;
             udp?.Record(stopping.IsCancellationRequested ? "association_cancelled" : "association_faulted",
                 connection, peer.Session, peer.Account, "backend", details: new { reason = exception.GetType().Name });
             throw;
@@ -278,6 +333,10 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         finally
         {
             directory.Detach(peer.Session, peer.Account, connection);
+            detailed.Write("signalingTiming", timing.Report(connection, peer, LatencyWindow.ElapsedMs(lastSummary), received, sent, forwarded, final: true));
+            detailed.Write("signalingClosed", new { connection, session = peer.Session, account = peer.Account,
+                reason = stopping.IsCancellationRequested ? "server_stopping" : closeReason, connectedMs = LatencyWindow.ElapsedMs(authenticated),
+                received, sent, forwarded, unacknowledgedPackets = wire.RetainedPacketCount });
             udp?.Record("association_closed", connection, peer.Session, peer.Account, "backend",
                 details: new { received, sent, forwarded, cancelled = stopping.IsCancellationRequested,
                     unacknowledgedPackets = wire.RetainedPacketCount, pendingDeliveryCorrelations = deliveries.Count });
@@ -300,7 +359,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                         {
                             direction = "clientToBackend", connection, session = peer.Session, account = peer.Account,
                             payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
-                        });
+                        }, length);
                     }
                 }
                 catch { break; }

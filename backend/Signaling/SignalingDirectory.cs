@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -9,8 +10,15 @@ public sealed record SignalingMember(string Account, uint Nonce);
 public sealed record SignalingSnapshot(string Session, string Account, ushort Number, uint Nonce,
     ushort Representative, IReadOnlyList<SignalingPeerInfo> Peers);
 public sealed record SignalingPeerInfo(string Account, ushort Number, uint Nonce);
-public sealed record SignalingDelivery(byte Family, byte Operation, byte Qualifier, byte[] Body, byte Descriptor = 0x1c, string? ForwardingId = null, string? SenderAccount = null);
+public sealed record SignalingDelivery(byte Family, byte Operation, byte Qualifier, byte[] Body, byte Descriptor = 0x1c, string? ForwardingId = null, string? SenderAccount = null)
+{
+    public long QueuedAt { get; init; } = Stopwatch.GetTimestamp();
+    public long ArrivedAt { get; init; }
+    public bool IsReliable => (Descriptor & 8) != 0;
+}
 
+
+public enum DeliveryResult { Queued, Dropped, Unavailable }
 
 public sealed class SignalingDirectory(SignalingOptions options)
 {
@@ -41,6 +49,9 @@ public sealed class SignalingDirectory(SignalingOptions options)
         public byte[] Psk { get; } = RandomNumberGenerator.GetBytes(32);
         public byte[] Secret { get; } = Encoding.ASCII.GetBytes(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         public string? Connection { get; set; }
+        public Action? DeliveryReady { get; set; }
+        public long DroppedDeliveries { get; set; }
+        public int PeakDeliveries { get; set; }
         public bool Registered { get; set; }
         public DateTimeOffset LastSeen { get; set; } = DateTimeOffset.UtcNow;
         public Channel<SignalingDelivery> Out { get; } = Channel.CreateBounded<SignalingDelivery>(128);
@@ -123,12 +134,13 @@ public sealed class SignalingDirectory(SignalingOptions options)
             return TryPeer(identity, out var peer) && Valid(peer.Allocation) ? peer.Psk.ToArray() : null;
     }
 
-    public SignalingSnapshot? Attach(byte[] identity, string connection)
+    public SignalingSnapshot? Attach(byte[] identity, string connection, Action? deliveryReady = null)
     {
         lock (gate)
         {
             if (!TryPeer(identity, out var peer) || !Valid(peer.Allocation) || peer.Connection is not null) return null;
             peer.Connection = connection;
+            peer.DeliveryReady = deliveryReady;
             peer.LastSeen = DateTimeOffset.UtcNow;
             return Snapshot(peer);
         }
@@ -141,6 +153,8 @@ public sealed class SignalingDirectory(SignalingOptions options)
             var peer = Find(session, account, connection);
             if (peer is null || !CryptographicOperations.FixedTimeEquals(peer.Secret, secret)) return false;
             if (!peer.Out.Writer.TryWrite(reply)) { peer.Allocation.Failed = true; return false; }
+            peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
+            peer.DeliveryReady?.Invoke();
             peer.Registered = true;
             peer.LastSeen = DateTimeOffset.UtcNow;
             return true;
@@ -198,17 +212,30 @@ public sealed class SignalingDirectory(SignalingOptions options)
     public bool IsAttached(string session, string account, string connection)
     { lock (gate) return Find(session, account, connection) is not null; }
 
-    public bool Queue(string session, string account, SignalingDelivery delivery, string? connection = null)
+    public bool Queue(string session, string account, SignalingDelivery delivery, string? connection = null) =>
+        Deliver(session, account, delivery, connection) == DeliveryResult.Queued;
+
+    public DeliveryResult Deliver(string session, string account, SignalingDelivery delivery, string? connection = null)
     {
         lock (gate)
         {
             var allocation = Select(session, connection);
-            if (allocation is null) return false;
+            if (allocation is null) return DeliveryResult.Unavailable;
             var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
-            if (peer is null || !peer.Registered) return false;
-            if (peer.Out.Writer.TryWrite(delivery)) return true;
+            if (peer is null || !peer.Registered) return DeliveryResult.Unavailable;
+            if (peer.Out.Writer.TryWrite(delivery))
+            {
+                peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
+                peer.DeliveryReady?.Invoke();
+                return DeliveryResult.Queued;
+            }
+            if (!delivery.IsReliable)
+            {
+                peer.DroppedDeliveries++;
+                return DeliveryResult.Dropped;
+            }
             allocation.Failed = true;
-            return false;
+            return DeliveryResult.Unavailable;
         }
     }
 
@@ -216,6 +243,17 @@ public sealed class SignalingDirectory(SignalingOptions options)
     {
         lock (gate)
             return Find(session, account, connection) is { } peer && peer.Out.Reader.TryRead(out var message) ? message : null;
+    }
+
+    public (int Peak, long Dropped) DeliveryStatus(string session, string account, string connection)
+    {
+        lock (gate)
+        {
+            if (Find(session, account, connection) is not { } peer) return default;
+            var status = (peer.PeakDeliveries, peer.DroppedDeliveries);
+            peer.PeakDeliveries = peer.Out.Reader.Count;
+            return status;
+        }
     }
 
     public void Detach(string session, string account, string connection)

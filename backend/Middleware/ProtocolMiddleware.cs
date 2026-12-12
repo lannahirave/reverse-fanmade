@@ -45,8 +45,10 @@ public sealed class ProtocolMiddleware(
 
         var body = await BodyCapture.ReadAsync(context.Request.Body, capture.MaxCapturedBodyBytes,
             BodyContentType.IsBinary(context.Request.ContentType), context.RequestAborted);
+        RequestTiming.Mark(context, "bodyRead");
 
         var (status, contentType, responseBody, responseSource) = await ResolveResponseAsync(context, body);
+        RequestTiming.Mark(context, "resolveResponse");
 
         byte[]? responseBytes = null;
         string? responseError = body.ReadError;
@@ -85,6 +87,7 @@ public sealed class ProtocolMiddleware(
             }
         }
 
+        RequestTiming.Mark(context, "responseWrite");
         await log.WriteAsync(new
         {
             type = "httpRequest",
@@ -112,6 +115,7 @@ public sealed class ProtocolMiddleware(
             serverResponseCompleted = responseError is null,
             error = responseError
         });
+        RequestTiming.Mark(context, "requestLog");
     }
 
     private BodyCapture CaptureResponse(HttpContext context, byte[]? bytes, string contentType)
@@ -179,13 +183,13 @@ public sealed class ProtocolMiddleware(
             while (socket.State == WebSocketState.Open)
             {
                 var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), context.RequestAborted);
-                detailed.Write("webSocketFrame", new
+                if (detailed.IsActive) detailed.Write("webSocketFrame", new
                 {
                     id = trafficId, direction = "clientToBackend", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
                     path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
                     closeStatus = result.CloseStatus?.ToString(), result.CloseStatusDescription,
                     payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
-                });
+                }, result.Count);
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
                     await log.WriteAsync(new
@@ -239,23 +243,23 @@ public sealed class ProtocolMiddleware(
 
                     await socket.SendAsync(new ArraySegment<byte>(buffer, 0, result.Count),
                         result.MessageType, result.EndOfMessage, context.RequestAborted);
-                    detailed.Write("webSocketFrame", new
+                    if (detailed.IsActive) detailed.Write("webSocketFrame", new
                     {
                         id = trafficId, direction = "backendToClient", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
                         path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
                         payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
-                    });
+                    }, result.Count);
                 }
                 else if (result.MessageType == WebSocketMessageType.Binary)
                 {
                     await socket.SendAsync(new ArraySegment<byte>(buffer, 0, result.Count),
                         result.MessageType, result.EndOfMessage, context.RequestAborted);
-                    detailed.Write("webSocketFrame", new
+                    if (detailed.IsActive) detailed.Write("webSocketFrame", new
                     {
                         id = trafficId, direction = "backendToClient", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
                         path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
                         payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
-                    });
+                    }, result.Count);
                 }
 
                 if (result.EndOfMessage)
@@ -384,11 +388,11 @@ public sealed class ProtocolMiddleware(
         {
             await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text,
                 endOfMessage: true, cancellationToken);
-            detailed.Write("webSocketFrame", new
+            if (detailed.IsActive) detailed.Write("webSocketFrame", new
             {
                 id = trafficId, direction = "backendToClient", messageType = "Text", endOfMessage = true,
                 payload = DetailedTrafficLog.Payload(bytes)
-            });
+            }, bytes.Length);
             await log.WriteAsync(new
             {
                 type = "webSocketSend",

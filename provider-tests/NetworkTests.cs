@@ -210,6 +210,176 @@ internal static class NetworkTests
             "single-member stale route was not audited");
     }
 
+    internal static async Task Timing()
+    {
+        const string session = "timing-room";
+        var options = Room.NewOptions();
+        options.Port = options.PublicPort = FreePort();
+        options.HandshakeTimeoutSeconds = 1;
+        options.Validate();
+        var directory = new SignalingDirectory(options);
+        var folder = Artifacts();
+        using var log = new RequestLog(folder);
+        var detailed = new DetailedTrafficLog(folder) { Enabled = true };
+        using var provider = new SignalingProvider(options, directory, log, detailed, NullLogger<SignalingProvider>.Instance);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, options.Port);
+        double measured;
+        try
+        {
+            await provider.StartAsync(CancellationToken.None);
+            Assert.That(directory.Allocate(session, "bob", [new("bob", 0xaabbccdd), new("alice", 0x01020304)],
+                DateTimeOffset.UtcNow.AddSeconds(30)), "timing allocation");
+            var aliceCredential = Credential.From(directory.Descriptor(session, "alice")!);
+            var bobCredential = Credential.From(directory.Descriptor(session, "bob")!);
+            RejectHandshake(endpoint, aliceCredential with { Psk = bobCredential.Psk });
+            using var alice = new ProviderPeer(endpoint, aliceCredential);
+            using var bob = new ProviderPeer(endpoint, bobCredential);
+            alice.Startup();
+            bob.Startup();
+            alice.SendApplication(1, 1, 1, Bytes.Sized(aliceCredential.SecretBytes));
+            alice.Application();
+            bob.SendApplication(1, 1, 1, Bytes.Sized(bobCredential.SecretBytes));
+            bob.Application(); bob.Application(); alice.Application();
+            var slowest = 0L;
+            for (var i = 0; i < 20; i++)
+            {
+                var sent = Stopwatch.GetTimestamp();
+                alice.SendApplication(4, 1, 0x10, Bytes.Route([2], Bytes.Block(0x01020304, 0xaabbccdd)), descriptor: 0x32);
+                bob.Application();
+                slowest = Math.Max(slowest, Stopwatch.GetTimestamp() - sent);
+            }
+            measured = slowest * 1000d / Stopwatch.Frequency;
+            Assert.That(measured < 90, $"a silent recipient receives traffic without waiting for a timer ({measured:F1} ms)");
+            await Task.Delay(250);
+            var together = Stopwatch.GetTimestamp();
+            alice.SendTogether(() =>
+            {
+                for (var i = 0; i < 4; i++)
+                    alice.SendApplication(4, 1, 0x10, Bytes.Route([2], Bytes.Block(0x01020304, 0xaabbccdd)), descriptor: 0x32);
+            });
+            for (var i = 0; i < 4; i++) bob.Application();
+            Assert.That(Stopwatch.GetElapsedTime(together).TotalMilliseconds < 90, "packets sharing a datagram are all handled at once");
+            alice.SendApplication(9, 9, 9, []);
+            await Task.Delay(300);
+        }
+        finally { await provider.StopAsync(CancellationToken.None); }
+        detailed.Dispose();
+        var records = System.IO.Directory.GetFiles(folder, "detailed-traffic-*.jsonl").SelectMany(ReadLogLines).Select(line => JsonNode.Parse(line)!).ToArray();
+        JsonNode[] Of(string type) => records.Where(r => r["type"]!.GetValue<string>() == type).Select(r => r["data"]!).ToArray();
+        var connected = Of("signalingConnected");
+        Assert.That(connected.Length == 2 && connected.All(c => c["session"]!.GetValue<string>() == session && c["handshakeMs"]!.GetValue<double>() > 0),
+            "each accepted connection records its handshake time");
+        Assert.That(Of("signalingTransport").Any(t => t["stage"]!.GetValue<string>() is "handshake_timeout" or "handshake_rejected"), "unfinished handshake recorded");
+        var milestones = Of("signalingMilestone").Select(m => m["account"]!.GetValue<string>() + ":" + m["stage"]!.GetValue<string>()).ToArray();
+        foreach (var expected in new[] { "alice:application_registered", "bob:application_registered", "alice:peer_payload_forwarded",
+            "bob:all_members_registered_readiness_sent_NOT_gameplay_verified" })
+            Assert.That(milestones.Count(m => m == expected) == 1, "missing or repeated milestone " + expected);
+        var timings = Of("signalingTiming").Where(t => t["account"]!.GetValue<string>() == "bob").ToArray();
+        Assert.That(timings.Sum(t => t["forwardTotal"]?["count"]!.GetValue<int>() ?? 0) == 24, "every forwarded payload is timed once");
+        var reported = timings.Max(t => t["forwardTotal"]?["maxMs"]!.GetValue<double>() ?? 0);
+        Assert.That(timings.Max(t => t["deliveryQueue"]?["averageMs"]!.GetValue<double>() ?? 0) < 20, "deliveries do not wait for recipient traffic");
+        Assert.That(reported > 0 && reported <= Math.Max(measured, 90), $"reported forwarding time {reported} fits inside the measured time {measured}");
+        foreach (var part in new[] { "receive", "processing", "deliveryQueue", "send", "roundTrip" })
+            Assert.That(timings.Any(t => t[part]?["count"]!.GetValue<int>() > 0), "missing signaling measurement " + part);
+        var closed = Of("signalingClosed");
+        Assert.That(closed.Length == 2 && closed.Any(c => c["account"]!.GetValue<string>() == "alice"
+            && c["reason"]!.GetValue<string>().StartsWith("protocol_rejected: ", StringComparison.Ordinal))
+            && closed.Any(c => c["account"]!.GetValue<string>() == "bob" && c["reason"]!.GetValue<string>() == "session_unavailable"),
+            "faulted and collateral closes name their reason");
+    }
+
+    internal static async Task SilentRecipient()
+    {
+        const string session = "silent-room";
+        var options = Room.NewOptions();
+        options.Port = options.PublicPort = FreePort();
+        options.Validate();
+        var directory = new SignalingDirectory(options);
+        var folder = Artifacts();
+        using var log = new RequestLog(folder);
+        using var detailed = new DetailedTrafficLog(folder);
+        using var provider = new SignalingProvider(options, directory, log, detailed, NullLogger<SignalingProvider>.Instance);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, options.Port);
+        try
+        {
+            await provider.StartAsync(CancellationToken.None);
+            Assert.That(directory.Allocate(session, "bob", [new("bob", 0xaabbccdd), new("alice", 0x01020304)],
+                DateTimeOffset.UtcNow.AddSeconds(30)), "silent-recipient allocation");
+            var aliceCredential = Credential.From(directory.Descriptor(session, "alice")!);
+            var bobCredential = Credential.From(directory.Descriptor(session, "bob")!);
+            using var alice = new ProviderPeer(endpoint, aliceCredential);
+            using var bob = new ProviderPeer(endpoint, bobCredential);
+            alice.Startup();
+            bob.Startup();
+            alice.SendApplication(1, 1, 1, Bytes.Sized(aliceCredential.SecretBytes));
+            alice.Application();
+            bob.SendApplication(1, 1, 1, Bytes.Sized(bobCredential.SecretBytes));
+            bob.Application(); bob.Application(); alice.Application();
+            var timer = Stopwatch.StartNew();
+            for (var sent = 0; sent < 2000;)
+            {
+                for (; sent < 2000 && sent < timer.Elapsed.TotalSeconds * 1000; sent++)
+                    alice.SendApplication(4, 1, 0x10, Bytes.Route([2], Bytes.Block(0x01020304, 0xaabbccdd)), descriptor: 0x32);
+                Assert.That(directory.IsActive(session), $"a silent recipient ended the session after {sent} packets");
+                await Task.Delay(1);
+            }
+            bob.SendApplication(4, 1, 0x10, Bytes.Route([1], Bytes.Block(0xaabbccdd, 0x01020304)), descriptor: 0x32);
+            Assert.That(alice.Application() is { Family: 4 } && bob.Application() is { Family: 4 } && directory.IsActive(session),
+                "traffic continues in both directions after the recipient was silent");
+        }
+        finally { await provider.StopAsync(CancellationToken.None); }
+    }
+
+    internal static async Task RecipientOverflow()
+    {
+        const string session = "overflow-room";
+        var options = Room.NewOptions();
+        options.Port = options.PublicPort = FreePort();
+        options.Validate();
+        var directory = new SignalingDirectory(options);
+        var folder = Artifacts();
+        using var log = new RequestLog(folder);
+        using var detailed = new DetailedTrafficLog(folder);
+        using var provider = new SignalingProvider(options, directory, log, detailed, NullLogger<SignalingProvider>.Instance);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, options.Port);
+        try
+        {
+            await provider.StartAsync(CancellationToken.None);
+            Assert.That(directory.Allocate(session, "bob", [new("bob", 0xaabbccdd), new("alice", 0x01020304)],
+                DateTimeOffset.UtcNow.AddSeconds(30)), "overflow allocation");
+            var aliceCredential = Credential.From(directory.Descriptor(session, "alice")!);
+            var bobCredential = Credential.From(directory.Descriptor(session, "bob")!);
+            using var alice = new ProviderPeer(endpoint, aliceCredential);
+            using var bob = new ProviderPeer(endpoint, bobCredential);
+            alice.Startup();
+            bob.Startup();
+            alice.SendApplication(1, 1, 1, Bytes.Sized(aliceCredential.SecretBytes));
+            alice.Application();
+            bob.SendApplication(1, 1, 1, Bytes.Sized(bobCredential.SecretBytes));
+            bob.Application(); bob.Application(); alice.Application();
+            var excess = new SignalingDelivery(4, 1, 0x10, new byte[1000], 0x42);
+            var dropped = 0;
+            for (var i = 0; i < 1_000_000 && dropped < 100; i++)
+            {
+                var result = directory.Deliver(session, "bob", excess);
+                Assert.That(result != DeliveryResult.Unavailable, "a full recipient queue ended the session");
+                if (result == DeliveryResult.Dropped) dropped++;
+            }
+            Assert.That(dropped == 100, "the recipient queue never filled");
+            var timer = Stopwatch.StartNew();
+            WireApplication latest;
+            do
+            {
+                Assert.That(timer.Elapsed < TimeSpan.FromSeconds(5), "fresh traffic did not arrive after the overflow");
+                alice.SendApplication(4, 1, 0x10, Bytes.Route([2], Bytes.Block(0x01020304, 0xaabbccdd)), descriptor: 0x32);
+                latest = bob.Application();
+            } while (latest.Body.Length == excess.Body.Length);
+            bob.SendApplication(4, 1, 0x10, Bytes.Route([1], Bytes.Block(0xaabbccdd, 0x01020304)), descriptor: 0x32);
+            Assert.That(alice.Application() is { Family: 4 } && directory.IsActive(session), "the session continues after an overflow");
+        }
+        finally { await provider.StopAsync(CancellationToken.None); }
+    }
+
     internal static async Task Lifecycle()
     {
         using var occupied = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -342,6 +512,8 @@ internal sealed class ProviderPeer : IDisposable
         transport.Send(packet, 0, packet.Length);
         return packet;
     }
+
+    internal void SendTogether(Action send) => udp.SendTogether(send);
 
     internal void Resend(byte[] packet) => transport.Send(packet, 0, packet.Length);
 
@@ -515,7 +687,23 @@ internal sealed class LoopbackUdp : DatagramTransport, IDisposable
         catch (SocketException) { throw new IOException("Loopback UDP receive failed."); }
     }
     public void Send(byte[] buf, int off, int len) => Send(buf.AsSpan(off, len));
-    public void Send(ReadOnlySpan<byte> buffer) => socket.Send(buffer);
+    public void Send(ReadOnlySpan<byte> buffer)
+    {
+        if (held is null) socket.Send(buffer);
+        else held.Write(buffer);
+    }
+    private MemoryStream? held;
+    internal void SendTogether(Action send)
+    {
+        held = new MemoryStream();
+        try { send(); }
+        finally
+        {
+            var datagram = held.ToArray();
+            held = null;
+            socket.Send(datagram);
+        }
+    }
     public void Close() => socket.Dispose();
     public void Dispose() => socket.Dispose();
 }

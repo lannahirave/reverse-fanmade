@@ -53,7 +53,11 @@ def main():
                 assert time.monotonic() < deadline, 'UDP datagram was not recorded'
                 time.sleep(.02)
 
-            logged = records(h.folder)
+            while True:
+                logged = records(h.folder)
+                time.sleep(.1)
+                if len(records(h.folder)) == len(logged):
+                    break
             requests = [r['data'] for r in logged if r['type'] == 'httpRequestStart']
             assert any(r['method'] == 'DELETE' and r['rawTarget'] == '/v1/gameSession/members?reason='
                        and r['headers']['X-Relay-Session-Token'] == [host['sessionToken']]

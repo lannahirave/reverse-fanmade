@@ -1,4 +1,5 @@
 using Serilog;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -27,6 +28,8 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
             foreach (var account in accounts.Distinct(StringComparer.Ordinal))
                 if (connections.TryGetValue(account, out var peers))
                     foreach (var peer in peers) peer.Publish(type, data);
+                else if (detailed.IsActive)
+                    detailed.Write("notificationUndelivered", new { account, dataType = type });
     }
 
     public async Task RunAsync(HttpContext context, string account, Action disconnected)
@@ -38,6 +41,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
         var writer = WriteAsync(socket, peer, account, trafficId, remoteAddress);
         var buffer = new byte[8192];
         var assigned = false;
+        var connected = Stopwatch.GetTimestamp();
         try
         {
             while (!peer.Stop.IsCancellationRequested)
@@ -53,11 +57,11 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                     message.Write(buffer, 0, result.Count);
                 } while (!result.EndOfMessage);
                 var bytes = message.ToArray();
-                detailed.Write("webSocketMessage", new
+                if (detailed.IsActive) detailed.Write("webSocketMessage", new
                 {
                     id = trafficId, direction = "clientToBackend", account, remoteAddress,
                     payload = DetailedTrafficLog.Payload(bytes)
-                });
+                }, bytes.Length);
                 var command = JsonNode.Parse(bytes) as JsonObject
                     ?? throw new InvalidDataException("Invalid command.");
                 var name = command["command"]?.GetValue<string>();
@@ -79,6 +83,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                             if (!connections.TryGetValue(account, out var peers)) connections[account] = peers = [];
                             peers.Add(peer);
                             assigned = true;
+                            detailed.Write("notificationReady", new { id = trafficId, account, sinceConnectedMs = LatencyWindow.ElapsedMs(connected) });
                             Log.ForContext("UserFacing", true).ForContext("AccountId", account)
                                 .Information("Player notification connection is ready.");
                         }
@@ -105,6 +110,11 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                 }
             }
             peer.Stop.Cancel();
+            detailed.Write("notificationClosed", new
+            {
+                id = trafficId, account, assigned, connectedMs = LatencyWindow.ElapsedMs(connected),
+                queueOverflowed = peer.Overflowed, undelivered = peer.Out.Reader.Count
+            });
             try { await writer; }
             finally
             {
@@ -124,15 +134,20 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
     {
         try
         {
-            await foreach (var json in peer.Out.Reader.ReadAllAsync(peer.Stop.Token))
+            await foreach (var message in peer.Out.Reader.ReadAllAsync(peer.Stop.Token))
             {
+                var json = message.Json;
+                var queueMs = LatencyWindow.ElapsedMs(message.QueuedAt);
                 var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+                var sending = Stopwatch.GetTimestamp();
                 await socket.SendAsync(bytes, WebSocketMessageType.Text, true, peer.Stop.Token);
-                detailed.Write("webSocketMessage", new
+                if (detailed.IsActive) detailed.Write("webSocketMessage", new
                 {
                     id = trafficId, direction = "backendToClient", account, remoteAddress,
+                    dataType = message.Type, sequence = message.Sequence, queueMs, sendMs = LatencyWindow.ElapsedMs(sending),
+                    pendingMessages = peer.Out.Reader.Count,
                     payload = DetailedTrafficLog.Payload(bytes)
-                });
+                }, bytes.Length);
                 await log.WriteAsync(new { type = "matchmakingNotification", timestampUtc = DateTimeOffset.UtcNow, account, body = ProtocolAudit.Redact(JsonNode.Parse(json)) });
             }
         }
@@ -145,20 +160,24 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
         }
     }
 
+    private readonly record struct Outgoing(string Json, string Type, long? Sequence, long QueuedAt);
+
     private sealed class Connection(CancellationToken cancellation) : IDisposable
     {
         public CancellationTokenSource Stop { get; } = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        public Channel<string> Out { get; } = Channel.CreateBounded<string>(256);
+        public Channel<Outgoing> Out { get; } = Channel.CreateBounded<Outgoing>(256);
+        public bool Overflowed { get; private set; }
         private readonly SortedDictionary<long, string> history = new();
         private long sequence;
 
-        private void Enqueue(string value)
+        private void Enqueue(string value, string type, long? number = null)
         {
-
-            if (!Out.Writer.TryWrite(value)) Stop.Cancel();
+            if (Out.Writer.TryWrite(new(value, type, number, Stopwatch.GetTimestamp()))) return;
+            Overflowed = true;
+            Stop.Cancel();
         }
 
-        public void Ack(string command) => Enqueue(JsonSerializer.Serialize(new { dataFormatType = "CMD_RESPONSE", command }));
+        public void Ack(string command) => Enqueue(JsonSerializer.Serialize(new { dataFormatType = "CMD_RESPONSE", command }), command);
 
         public void Publish(string type, JsonObject body)
         {
@@ -169,7 +188,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
             }.ToJsonString();
             history[sequence] = json;
             if (history.Count > 128) history.Remove(history.Keys.First());
-            Enqueue(json);
+            Enqueue(json, type, sequence);
         }
 
         public void Replay(JsonObject args)
@@ -190,7 +209,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
             foreach (var number in requested)
             {
                 if (!history.TryGetValue(number, out var json)) throw new InvalidDataException("Replay window unavailable.");
-                Enqueue(json);
+                Enqueue(json, "replay", number);
             }
             Ack("retransmission");
         }

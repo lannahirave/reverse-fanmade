@@ -279,7 +279,20 @@ internal static class DtlsTests
         Check(queue.Receive(buffer, 20) == 1 && buffer[0] == 1, "queue order changed");
         Check(queue.Receive(buffer, 20) == 1 && buffer[0] == 2, "queue order changed");
         Check(queue.Receive(buffer, 20) == -1, "Receive timeout is not -1");
+        queue.Signal();
+        var waiting = Stopwatch.StartNew();
+        Check(!queue.WaitForActivity(5000) && waiting.ElapsedMilliseconds < 1000, "signal raised before the wait was lost");
+        Check(!queue.WaitForActivity(20) && !queue.WaitForActivity(0), "signal was delivered twice or wait is unbounded");
+        foreach (var (wake, expected) in new (Action, bool)[] { (queue.Signal, false), (() => queue.TryEnqueue([4]), true) })
+        {
+            waiting.Restart();
+            var waker = Task.Run(async () => { await Task.Delay(50); wake(); });
+            Check(queue.WaitForActivity(5000) == expected && waiting.ElapsedMilliseconds < 1000, "waiting worker was not woken");
+            waker.GetAwaiter().GetResult();
+        }
+        Check(queue.WaitForActivity(5000) && queue.Receive(buffer, 20) == 1 && buffer[0] == 4, "pending datagram was not reported");
         queue.Close();
+        Check(queue.WaitForActivity(5000), "closed queue blocks the worker");
         bool closed = false;
         try { queue.Receive(buffer, 0); }
         catch (IOException) { closed = true; }

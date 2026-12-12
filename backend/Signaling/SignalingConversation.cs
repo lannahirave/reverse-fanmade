@@ -74,7 +74,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         return [];
     }
 
-    public void Application(byte family, byte operation, byte qualifier, ReadOnlyMemory<byte> body, string? forwardingId = null)
+    public void Application(byte family, byte operation, byte qualifier, ReadOnlyMemory<byte> body, string? forwardingId = null, long arrivedAt = 0)
     {
         if (negativeControlSent) throw new WireFormatException("Application after a deliberately invalid startup reply.");
         if (family == 1 && operation == 1 && qualifier == 1)
@@ -119,16 +119,16 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         if (!registered) throw new WireFormatException("Payload before registration.");
         if (family == 4 && operation == 1 && qualifier == 0x10)
         {
-            Forward(body, forwardingId);
+            Forward(body, forwardingId, arrivedAt);
             return;
         }
         throw new WireFormatException($"Unsupported application contract {family:x2}/{operation:x2}/{qualifier:x2}.");
     }
 
-    private void Forward(ReadOnlyMemory<byte> body, string? forwardingId)
+    private void Forward(ReadOnlyMemory<byte> body, string? forwardingId, long arrivedAt)
     {
         var audit = new SignalingPayloadAudit { BodyBytes = body.Length };
-        try { Forward(body, ref audit, forwardingId); }
+        try { Forward(body, ref audit, forwardingId, arrivedAt); }
         catch (WireFormatException error)
         {
             udp?.Record("forward_rejected", connection, peer.Session, peer.Account, "backend", forwardingId,
@@ -138,7 +138,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         finally { observePayload?.Invoke(audit); }
     }
 
-    private void Forward(ReadOnlyMemory<byte> body, ref SignalingPayloadAudit audit, string? forwardingId)
+    private void Forward(ReadOnlyMemory<byte> body, ref SignalingPayloadAudit audit, string? forwardingId, long arrivedAt)
     {
         if (!directory.IsActive(peer.Session) && !directory.AllRegistered(peer.Session, connection))
             throw new WireFormatException("Peer set is not registered.");
@@ -204,18 +204,25 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         Text(output, peer.Session);
         output.WriteUInt16(current.Number);
         output.WriteBytes16(block.Span);
+        var dropped = 0;
         foreach (var target in targets)
         {
-            var accepted = directory.Queue(peer.Session, target.Account,
-                new(4, 1, 0x10, output.ToArray(), 0x42, forwardingId, current.Account), connection);
-            udp?.Record(accepted ? "forward_queued" : "forward_dropped", connection, peer.Session,
+            var result = directory.Deliver(peer.Session, target.Account,
+                new(4, 1, 0x10, output.ToArray(), 0x42, forwardingId, current.Account) { ArrivedAt = arrivedAt }, connection);
+            udp?.Record(result == DeliveryResult.Queued ? "forward_queued" : "forward_dropped", connection, peer.Session,
                 current.Account, target.Account, forwardingId,
                 new { senderNumber = current.Number, recipientNumber = target.Number, senderNonce, destinationNonce,
-                    reason = accepted ? "recipient_queue_accepted" : "recipient_disconnected_or_queue_full" }, block, "peer");
-            if (!accepted) throw new WireFormatException("Destination disconnected or its queue is full.");
+                    reason = result switch
+                    {
+                        DeliveryResult.Queued => "recipient_queue_accepted",
+                        DeliveryResult.Dropped => "recipient_queue_full",
+                        _ => "recipient_disconnected"
+                    } }, block, "peer");
+            if (result == DeliveryResult.Unavailable) throw new WireFormatException("Destination disconnected.");
+            if (result == DeliveryResult.Dropped) dropped++;
         }
-        audit = audit with { Outcome = "queued" };
-        stage("peer_payload_forwarded");
+        audit = audit with { Outcome = dropped == 0 ? "queued" : "recipient_queue_full_dropped" };
+        if (dropped < targets.Length) stage("peer_payload_forwarded");
     }
 
     private static void Text(WireWriter writer, string text) => writer.WriteBytes16(Encoding.ASCII.GetBytes(text));

@@ -46,6 +46,17 @@ public sealed class JsonFileLog : IDisposable, ILoggingFailureListener
         if (notification is not null) Failed?.Invoke(notification);
     }
 
+    internal void ReportFailure(Exception exception)
+    {
+        Exception? previous;
+        lock (gate)
+        {
+            previous = lastError;
+            Volatile.Write(ref lastError, exception);
+        }
+        if (previous is null) Failed?.Invoke(exception);
+    }
+
     void ILoggingFailureListener.OnLoggingFailed(object sender, LoggingFailureKind kind,
         string message, IReadOnlyCollection<LogEvent>? events, Exception? exception) =>
         Volatile.Write(ref lastError, exception ?? new IOException(message));

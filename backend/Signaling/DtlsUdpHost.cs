@@ -19,8 +19,8 @@ public sealed class DtlsUdpHost : IAsyncDisposable
     private readonly Func<byte[], byte[]?> lookupPsk;
     private readonly Action<byte[], DtlsTransport, CancellationToken> connected;
     private readonly Action<string>? stageLog;
-    private readonly Action<string, IPEndPoint, ReadOnlyMemory<byte>>? datagramLog;
-    private readonly Action<byte[], DtlsTransport, CancellationToken, IPEndPoint>? connectedEndpoint;
+    private readonly DatagramTap? datagramLog;
+    private readonly Action<byte[], DtlsTransport, CancellationToken, DtlsPeerInfo>? connectedEndpoint;
     private readonly Action<IPEndPoint, string>? peerEvent;
     private readonly CancellationTokenSource stopping = new();
     private readonly Dictionary<IPEndPoint, Peer> peers = new();
@@ -42,8 +42,8 @@ public sealed class DtlsUdpHost : IAsyncDisposable
         int queueCapacity = 32,
         int maxDatagramBytes = 2048,
         int shutdownTimeoutSeconds = 5,
-        Action<string, IPEndPoint, ReadOnlyMemory<byte>>? datagramLog = null,
-        Action<byte[], DtlsTransport, CancellationToken, IPEndPoint>? connectedEndpoint = null,
+        DatagramTap? datagramLog = null,
+        Action<byte[], DtlsTransport, CancellationToken, DtlsPeerInfo>? connectedEndpoint = null,
         Action<IPEndPoint, string>? peerEvent = null)
     {
         ArgumentNullException.ThrowIfNull(bindAddress);
@@ -214,8 +214,9 @@ public sealed class DtlsUdpHost : IAsyncDisposable
                 peerEvent?.Invoke((IPEndPoint)remote, error.SocketErrorCode.ToString());
                 continue;
             }
+            var arrivedAt = Stopwatch.GetTimestamp();
             var endPoint = (IPEndPoint)remote;
-            datagramLog?.Invoke("clientToBackend", endPoint, buffer.AsMemory(0, received).ToArray());
+            datagramLog?.Invoke("clientToBackend", endPoint, buffer.AsSpan(0, received));
             if (received < 13 || received > maxDatagramBytes)
             {
                 peerEvent?.Invoke(endPoint, "datagram_size_rejected");
@@ -226,7 +227,7 @@ public sealed class DtlsUdpHost : IAsyncDisposable
             if (existing is not null)
             {
 
-                if (!existing.Transport.TryEnqueue(buffer.AsSpan(0, received)))
+                if (!existing.Transport.TryEnqueue(buffer.AsSpan(0, received), arrivedAt))
                     peerEvent?.Invoke(endPoint, "receive_queue_full_or_closed");
                 continue;
             }
@@ -297,7 +298,9 @@ public sealed class DtlsUdpHost : IAsyncDisposable
             try
             {
                 if (connectedEndpoint is null) connected(authenticatedIdentity, transport, stopping.Token);
-                else connectedEndpoint(authenticatedIdentity, transport, stopping.Token, peer.Transport.RemoteEndPoint);
+                else connectedEndpoint(authenticatedIdentity, transport, stopping.Token,
+                    new(peer.Transport.RemoteEndPoint, Stopwatch.GetElapsedTime(peer.Created), () => peer.Transport.LastArrival,
+                    peer.Transport.WaitForActivity, peer.Transport.Signal));
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
             {
@@ -448,7 +451,7 @@ public sealed class DtlsUdpHost : IAsyncDisposable
     }
 
     private sealed class CookieSender(Socket listener, IPEndPoint remote, int requestBytes,
-        Action<string, IPEndPoint, ReadOnlyMemory<byte>>? datagramLog) : DatagramSender
+        DatagramTap? datagramLog) : DatagramSender
     {
         internal bool Sent { get; private set; }
         public int GetSendLimit() => requestBytes;
@@ -461,7 +464,7 @@ public sealed class DtlsUdpHost : IAsyncDisposable
             try
             {
                 listener.SendTo(buffer, SocketFlags.None, remote);
-                datagramLog?.Invoke("backendToClient", remote, buffer.ToArray());
+                datagramLog?.Invoke("backendToClient", remote, buffer);
             }
             catch (SocketException)
             {
@@ -475,5 +478,8 @@ public sealed class DtlsUdpHost : IAsyncDisposable
         }
     }
 }
+
+public sealed record DtlsPeerInfo(IPEndPoint RemoteEndPoint, TimeSpan HandshakeDuration, Func<long> LastArrival,
+    Func<int, bool> WaitForActivity, Action Signal);
 
 public sealed class DtlsHostException(string message) : Exception(message);

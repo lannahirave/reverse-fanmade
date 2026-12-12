@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
 using ReVerse.Capture.Capturing;
+using ReVerse.Capture.Middleware;
 using ReVerse.Capture.Protocol;
 
 namespace ReVerse.Capture.Matchmaking;
@@ -41,6 +42,7 @@ public sealed class MatchmakingEndpoints(MatchmakingCoordinator coordinator, Gam
             if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = limit;
             if (context.Request.ContentLength > limit) throw MatchmakingCoordinator.Error(413, "Matchmaking body exceeds 256 KiB.");
             var bytes = await BodyCapture.ReadAsync(context.Request.Body, limit, false, context.RequestAborted);
+            RequestTiming.Mark(context, "bodyRead");
             if (bytes.Truncated) throw MatchmakingCoordinator.Error(413, "Matchmaking body exceeds 256 KiB.");
             if (bytes.ReadError is not null) throw MatchmakingCoordinator.Error(400, "Could not read matchmaking request.");
             request = bytes.TotalBytes == 0 ? new() : JsonNode.Parse(bytes.Data) as JsonObject
@@ -72,19 +74,30 @@ public sealed class MatchmakingEndpoints(MatchmakingCoordinator coordinator, Gam
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         { status = 400; response = new() { ["error"] = "Invalid matchmaking JSON field type." }; }
 
-        context.Response.StatusCode = status;
-        context.Response.ContentType = "application/json";
-        context.Response.Headers.CacheControl = "no-store";
-        var payload = System.Text.Encoding.UTF8.GetBytes(response.ToJsonString());
-        context.Response.ContentLength = payload.Length;
-        await log.WriteAsync(new
+        var ticketId = status == 200 && method == "POST" && path == "/v1/matchmaking/ticket" ? response["ticketId"]!.GetValue<string>() : null;
+        try
         {
-            type = "matchmakingRequest", timestampUtc = DateTimeOffset.UtcNow, account, method, path,
-            sessionRead = path == "/v1/gameSession" && method == "GET" ? GameSessionRead.Audit(context.Request) : null,
-            request = ProtocolAudit.Redact(request), responseStatusCode = status, response = ProtocolAudit.Redact(response),
-            responseSource = "matchmaking", reason
-        });
-        await context.Response.Body.WriteAsync(payload, context.RequestAborted);
+            RequestTiming.Mark(context, "matchmaking");
+            context.Response.StatusCode = status;
+            context.Response.ContentType = "application/json";
+            context.Response.Headers.CacheControl = "no-store";
+            var payload = System.Text.Encoding.UTF8.GetBytes(response.ToJsonString());
+            context.Response.ContentLength = payload.Length;
+            await log.WriteAsync(new
+            {
+                type = "matchmakingRequest", timestampUtc = DateTimeOffset.UtcNow, account, method, path,
+                sessionRead = path == "/v1/gameSession" && method == "GET" ? GameSessionRead.Audit(context.Request) : null,
+                request = ProtocolAudit.Redact(request), responseStatusCode = status, response = ProtocolAudit.Redact(response),
+                responseSource = "matchmaking", reason
+            });
+            RequestTiming.Mark(context, "requestLog");
+            await context.Response.Body.WriteAsync(payload, context.RequestAborted);
+            RequestTiming.Mark(context, "responseWrite");
+        }
+        finally
+        {
+            if (ticketId is not null) coordinator.Activate(ticketId);
+        }
     }
 
     private static string Header(HttpContext context, string name)

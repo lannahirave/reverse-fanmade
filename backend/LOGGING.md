@@ -4,11 +4,58 @@ Request and detailed-traffic JSONL records use Serilog. Files roll daily and at 
 
 Files use `requests-YYYYMMDD.jsonl` and `detailed-traffic-YYYYMMDD.jsonl`, with numbered suffixes when a file rolls by size. Existing files are retained; the limit applies to each file, not total disk usage.
 
-Records retain their existing JSON structure and are flushed after each write. File handles are reused and released at shutdown. Detailed logging remains opt-in through the existing control file or toggle. The relay uses the same detailed-traffic file policy.
+Request and backend records retain their existing JSON structure and are flushed after each write. Detailed-traffic records are queued in memory and written by a background worker, so recording does not delay requests or player traffic. The queue holds 16,384 records or 32 MB; records beyond that are counted in a `loggingGap` record. Shutdown writes the remaining records; ending the process abruptly can lose the last ones. File handles are reused and released at shutdown. Detailed logging remains opt-in through the existing control file or toggle. The relay uses the same detailed-traffic file policy.
 
 File-write failures are reported without failing requests or notification delivery. Records that cannot be written are not retained in memory or retried. Console messages describe startup, sign-ins, player connections, searches, lobby changes and shutdown. Routine route traces and protocol settings stay in files. Console errors omit stack traces.
 
 `backend-YYYYMMDD.jsonl` stores structured application diagnostics, request durations, event properties and full exception details. It is always enabled and uses the same daily and 1 MB rolling policy. `requests-*.jsonl` keeps the existing request records; `detailed-traffic-*.jsonl` remains opt-in for full traffic recording. A failed backend log destination produces a console warning directly.
+
+## Timing records
+
+The **DETAILED LOGS** switch in the relay also records timing, in the same `detailed-traffic-*.jsonl` files. There is no separate setting. Every duration is in milliseconds and is measured on one machine, so the clocks of different machines do not need to match. Summaries contain `count`, `averageMs`, `p50Ms`, `p95Ms`, `p99Ms` and `maxMs` and start again after each report.
+
+Backend, one record per event. `sessionId` in matchmaking records equals `session` in signaling records, so one value selects the whole history of a match:
+
+| Type | What it shows |
+| --- | --- |
+| `ticketSubmitted`, `ticketEnded` | A search starting, and why it ended without a running match |
+| `ticketsWaiting` | Why searches are not matched yet; written when the situation changes |
+| `matchFormed` | Waiting time per player, and the delay after the last needed player arrived (`sinceLastTicketMs`) |
+| `privateSessionCreated`, `playerJoined`, `playerLeft`, `sessionEnded` | Lobby history with reasons |
+| `signalingRequested`, `signalingAllocated`, `signalingBlocked` | Connection setup for the session |
+| `signalingConnected`, `signalingMilestone`, `signalingClosed` | Each player's handshake time, setup steps, and close reason |
+| `signalingTransport` | Handshake problems, rejected or dropped datagrams |
+| `notificationReady`, `notificationClosed`, `notificationUndelivered` | Notification connection state, and events that had no connected recipient |
+
+Backend, time spent:
+
+| Type | What it shows |
+| --- | --- |
+| `httpResponseEnd` | `responseStartedMs` until the response began, plus `durationMs` and `phasesMs` for the whole request including its log entry; `relayTraceId` matches the relay's `id` |
+| `webSocketMessage` | `queueMs` before sending and `sendMs` for each notification |
+| `signalingTiming` | Per player every 5 seconds: see below |
+| `matchmakingTiming` | Every 5 seconds: matching delay and duration, and time spent waiting for the matchmaking lock |
+| `serverTiming` | Every 5 seconds: CPU, garbage collection pauses, thread pool delay, and the detailed log's own queue |
+
+`signalingTiming` splits the time a player packet spends in the backend. `receive` and `processing` belong to packets the player sent. `deliveryQueue`, `send` and `forwardTotal` belong to packets delivered to the player; `forwardTotal` runs from arrival at the backend until sent to this player. `roundTrip` is available only for acknowledged packets, which occur mainly during connection setup. `maxPendingDeliveries` is the longest the player's queue has been; the limit is 128. When it is full, further game packets for that player are dropped and counted in `droppedDeliveries`, and the session continues.
+
+Relay:
+
+| Type | What it shows |
+| --- | --- |
+| `relayResponseEnd` | Total time, and `upstreamMs` until the backend answered |
+| `relayUpstreamConnect` | Time to open a new connection to the backend, close to one network round trip |
+| `relayWebSocketConnected`, `relayWebSocketFrame` | Connection time, and the time to forward each frame |
+
+To estimate network time for a request, subtract the backend's `responseStartedMs` from the relay's `upstreamMs` for the same trace ID. Both end when the response headers are sent. The result includes `relayUpstreamConnect` time when a new connection was opened. Player packets go directly to the backend and do not appear in relay logs.
+
+To list only the timing summaries in PowerShell:
+
+```powershell
+Get-Content logs\detailed-traffic-*.jsonl | Select-String '"type":"(signaling|matchmaking|server)Timing"'
+```
+
+Timing records are stored beside full traffic, so these files contain credentials. Do not share them unedited.
 
 ## UDP conversations
 

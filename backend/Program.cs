@@ -91,6 +91,7 @@ try
     builder.Services.AddHostedService(provider => provider.GetRequiredService<SignalingProvider>());
     builder.Services.AddSingleton<MatchmakingCoordinator>();
     builder.Services.AddHostedService(provider => provider.GetRequiredService<MatchmakingCoordinator>());
+    builder.Services.AddHostedService<ServerTimingLog>();
     builder.Services.AddSingleton<MatchmakingEndpoints>();
     builder.Services.AddSingleton(provider => new EmoteHub(provider.GetRequiredService<MatchmakingCoordinator>()));
     builder.Services.AddSingleton<RelayAccounts>();
@@ -152,6 +153,7 @@ try
                 return;
             }
             _ = RelayIdentity.Read(context);
+            RequestTiming.Mark(context, "identity");
             if (MatchmakingEndpoints.Owns(context.Request.Path))
             {
                 await context.RequestServices.GetRequiredService<MatchmakingEndpoints>().HandleAsync(context);

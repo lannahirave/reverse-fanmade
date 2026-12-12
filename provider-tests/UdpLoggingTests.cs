@@ -103,8 +103,11 @@ internal static class UdpLoggingTests
         room.Empty();
         for (var i = 0; i < 128; i++)
             Assert.That(room.Directory.Queue(Room.Session, "bob", new SignalingDelivery(4, 1, 0x10, [])), "queue fill failed");
-        Assert.Throws<WireFormatException>(() => room.Conversations["alice"].Application(4, 1, 0x10,
-            Bytes.Route([2], Bytes.Block(1, 2)), "overflow"), "full peer queue accepted delivery");
+        room.Conversations["alice"].Application(4, 1, 0x10, Bytes.Route([2, 3], Bytes.Block(1, 2)), "overflow");
+        Assert.That(room.PayloadAudits[^1].Outcome == "recipient_queue_full_dropped"
+            && room.Directory.DeliveryStatus(Room.Session, "bob", Room.Connection("bob")) == (128, 1)
+            && room.Take("carol")?.ForwardingId == "overflow" && room.Directory.IsActive(Room.Session),
+            "a full peer queue drops only that player's copy and keeps the session");
         log.Dispose();
         var records = Read(folder);
         Assert.That(records.Count(r => r["stage"]!.GetValue<string>() == "forward_queued" && r["forwardingId"]!.GetValue<string>() == "multicast") == 2, "multicast recipients not logged individually");

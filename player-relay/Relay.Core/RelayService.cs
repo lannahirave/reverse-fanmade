@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -22,13 +24,10 @@ public sealed class RelayService : IAsyncDisposable
     public const string SessionHeader = "X-Relay-Session-Token";
     public const string NgrokSkipBrowserWarningHeader = "ngrok-skip-browser-warning";
     public const string ApiKeyHeader = "x-api-key";
+    public const string TraceHeader = "X-Relay-Trace-Id";
     private string sessionToken = "";
     private string apiKey = "";
-    private readonly HttpClient client = new(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.None,
-        ConnectTimeout = TimeSpan.FromSeconds(10)
-    }) { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient client;
     private readonly CancellationTokenSource stopping = new();
     private readonly DetailedTrafficLog detailed;
     private WebApplication? app;
@@ -48,6 +47,44 @@ public sealed class RelayService : IAsyncDisposable
     {
         detailed = new DetailedTrafficLog(detailedLogsDirectory ??
             RelaySettings.DetailedLogsDirectory);
+        client = new(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.None,
+            ConnectTimeout = TimeSpan.FromSeconds(10), ConnectCallback = ConnectAsync
+        }) { Timeout = Timeout.InfiniteTimeSpan };
+    }
+
+    public Task FlushDetailedLogsAsync() => detailed.FlushAsync();
+
+    private async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        string? error = null;
+        try
+        {
+            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch (Exception exception)
+        {
+            error = exception.GetType().Name;
+            socket.Dispose();
+            throw;
+        }
+        finally
+        {
+            detailed.Write("relayUpstreamConnect", new
+            {
+                host = context.DnsEndPoint.Host, port = context.DnsEndPoint.Port, connectMs = LatencyWindow.ElapsedMs(started), error
+            });
+        }
+    }
+
+    private sealed class RequestTiming
+    {
+        public double? UpstreamMs { get; set; }
+        public double? ResponseBodyMs { get; set; }
     }
 
     public async Task StartAsync(RelaySettings settings, int httpPort = 5080, int httpsPort = 5081,
@@ -71,13 +108,15 @@ public sealed class RelayService : IAsyncDisposable
         };
         loginRequest.Headers.TryAddWithoutValidation(NgrokSkipBrowserWarningHeader, "1");
         var loginBytes = await loginRequest.Content.ReadAsByteArrayAsync(loginTimeout.Token);
-        detailed.Write("relayLoginRequest", new
+        if (detailed.IsActive)
         {
-            url = loginUrl.ToString(), method = "POST",
-            headers = loginRequest.Headers.Concat(loginRequest.Content.Headers)
-                .ToDictionary(p => p.Key, p => p.Value.ToArray()),
-            payload = DetailedTrafficLog.Payload(loginBytes)
-        });
+            var headers = Snapshot(loginRequest.Headers.Concat(loginRequest.Content.Headers));
+            detailed.Write("relayLoginRequest", new
+            {
+                url = loginUrl.ToString(), method = "POST", headers, payload = DetailedTrafficLog.Payload(loginBytes)
+            }, DetailedTrafficLog.SizeOf(headers) + loginBytes.Length);
+        }
+        var loginStarted = Stopwatch.GetTimestamp();
         HttpResponseMessage sent;
         try
         {
@@ -90,12 +129,15 @@ public sealed class RelayService : IAsyncDisposable
         }
         using var login = sent;
         var loginResponseBytes = await login.Content.ReadAsByteArrayAsync(loginTimeout.Token);
-        detailed.Write("relayLoginResponse", new
+        if (detailed.IsActive)
         {
-            url = loginUrl.ToString(), statusCode = (int)login.StatusCode,
-            headers = login.Headers.Concat(login.Content.Headers).ToDictionary(p => p.Key, p => p.Value.ToArray()),
-            payload = DetailedTrafficLog.Payload(loginResponseBytes)
-        });
+            var headers = Snapshot(login.Headers.Concat(login.Content.Headers));
+            detailed.Write("relayLoginResponse", new
+            {
+                url = loginUrl.ToString(), statusCode = (int)login.StatusCode, durationMs = LatencyWindow.ElapsedMs(loginStarted),
+                headers, payload = DetailedTrafficLog.Payload(loginResponseBytes)
+            }, DetailedTrafficLog.SizeOf(headers) + loginResponseBytes.Length);
+        }
         if (login.StatusCode == HttpStatusCode.Unauthorized)
             throw new RelayException(RelayErrorCode.ServerApiKeyRejected, (int)login.StatusCode);
         if (!login.IsSuccessStatusCode)
@@ -124,18 +166,24 @@ public sealed class RelayService : IAsyncDisposable
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, stopping.Token);
             var traceId = Guid.NewGuid().ToString("N");
+            var started = Stopwatch.GetTimestamp();
+            var timing = new RequestTiming();
             var raw = context.Features.Get<IHttpRequestFeature>()?.RawTarget ?? "/";
-            detailed.Write("relayRequestStart", new
+            if (detailed.IsActive)
             {
-                id = traceId, method = context.Request.Method, rawTarget = raw,
-                url = $"{context.Request.Scheme}://{context.Request.Host}{raw}",
-                remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-                remotePort = context.Connection.RemotePort,
-                localAddress = context.Connection.LocalIpAddress?.ToString(),
-                localPort = context.Connection.LocalPort,
-                headers = context.Request.Headers.ToDictionary(p => p.Key, p => p.Value.ToArray()),
-                resolvedBackendAddresses = addresses.Select(address => address.ToString()).ToArray()
-            });
+                var headers = Snapshot(context.Request.Headers);
+                detailed.Write("relayRequestStart", new
+                {
+                    id = traceId, method = context.Request.Method, rawTarget = raw,
+                    url = $"{context.Request.Scheme}://{context.Request.Host}{raw}",
+                    remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
+                    remotePort = context.Connection.RemotePort,
+                    localAddress = context.Connection.LocalIpAddress?.ToString(),
+                    localPort = context.Connection.LocalPort,
+                    headers,
+                    resolvedBackendAddresses = addresses.Select(address => address.ToString()).ToArray()
+                }, DetailedTrafficLog.SizeOf(headers) + 2 * DetailedTrafficLog.SizeOf(raw));
+            }
             try
             {
                 if (!raw.StartsWith('/') || raw.StartsWith("//") || raw.Contains('#'))
@@ -147,23 +195,29 @@ public sealed class RelayService : IAsyncDisposable
                 if (context.WebSockets.IsWebSocketRequest)
                     await ForwardWebSocket(context, target, playerId, name, traceId, linked.Token);
                 else
-                    await ForwardHttp(context, target, playerId, name, traceId, linked.Token);
+                    await ForwardHttp(context, target, playerId, name, traceId, timing, linked.Token);
             }
             catch (OperationCanceledException) when (linked.IsCancellationRequested) { context.Abort(); }
             catch (Exception ex) when (ex is HttpRequestException or WebSocketException or IOException or OperationCanceledException)
             {
-                detailed.Write("relayRequestError", new { id = traceId, error = ex.ToString() });
+                var error = ex.ToString();
+                detailed.Write("relayRequestError", new { id = traceId, durationMs = LatencyWindow.ElapsedMs(started), error }, DetailedTrafficLog.SizeOf(error));
                 StatusChanged?.Invoke(RelayStatus.BackendConnectionFailed);
                 if (context.Response.HasStarted) context.Abort();
                 else { context.Response.StatusCode = 502; await context.Response.WriteAsync("Backend connection failed."); }
             }
             finally
             {
-                detailed.Write("relayResponseEnd", new
+                if (detailed.IsActive)
                 {
-                    id = traceId, statusCode = context.Response.StatusCode,
-                    headers = context.Response.Headers.ToDictionary(p => p.Key, p => p.Value.ToArray())
-                });
+                    var headers = Snapshot(context.Response.Headers);
+                    detailed.Write("relayResponseEnd", new
+                    {
+                        id = traceId, method = context.Request.Method, rawTarget = raw, statusCode = context.Response.StatusCode,
+                        isWebSocket = context.WebSockets.IsWebSocketRequest, durationMs = LatencyWindow.ElapsedMs(started),
+                        upstreamMs = timing.UpstreamMs, responseBodyMs = timing.ResponseBodyMs, headers
+                    }, DetailedTrafficLog.SizeOf(headers) + DetailedTrafficLog.SizeOf(raw));
+                }
             }
         });
         try { await app.StartAsync(); }
@@ -175,23 +229,30 @@ public sealed class RelayService : IAsyncDisposable
         StatusChanged?.Invoke(RelayStatus.RunningWaitingForGame);
     }
 
+    private static Dictionary<string, string?[]> Snapshot<T>(IEnumerable<KeyValuePair<string, T>> headers) where T : IEnumerable<string?> =>
+        headers.ToDictionary(p => p.Key, p => p.Value.ToArray());
+
     private static HashSet<string> Excluded(IEnumerable<string> connectionValues)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "Host", "Connection", "Keep-Alive", "Proxy-Connection", "Proxy-Authenticate", "Proxy-Authorization",
           "TE", "Trailer", "Transfer-Encoding", "Upgrade", PlayerHeader, NameHeader, SessionHeader,
-          NgrokSkipBrowserWarningHeader, ApiKeyHeader };
+          NgrokSkipBrowserWarningHeader, ApiKeyHeader, TraceHeader };
         foreach (var value in connectionValues)
             foreach (var item in value.Split(',')) result.Add(item.Trim());
         return result;
     }
 
-    private async Task ForwardHttp(HttpContext context, Uri target, string playerId, string name, string traceId, CancellationToken ct)
+    private async Task ForwardHttp(HttpContext context, Uri target, string playerId, string name, string traceId,
+        RequestTiming timing, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), target);
         if (context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
             request.Content = new StreamContent(new TrafficTapStream(context.Request.Body, onRead: bytes =>
-                detailed.Write("relayRequestBody", new { id = traceId, payload = DetailedTrafficLog.Payload(bytes.Span) })));
+            {
+                if (detailed.IsActive)
+                    detailed.Write("relayRequestBody", new { id = traceId, payload = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
+            }));
         var excluded = Excluded(context.Request.Headers.Connection.Select(v => v ?? ""));
         foreach (var header in context.Request.Headers)
         {
@@ -207,19 +268,27 @@ public sealed class RelayService : IAsyncDisposable
         request.Headers.TryAddWithoutValidation(NameHeader, name);
         request.Headers.TryAddWithoutValidation(SessionHeader, sessionToken);
         request.Headers.TryAddWithoutValidation(NgrokSkipBrowserWarningHeader, "1");
-        detailed.Write("relayUpstreamRequest", new
+        request.Headers.TryAddWithoutValidation(TraceHeader, traceId);
+        if (detailed.IsActive)
         {
-            id = traceId, method = request.Method.Method, url = target.ToString(),
-            headers = request.Headers.Concat(request.Content is null
+            var headers = Snapshot(request.Headers.Concat(request.Content is null
                 ? Enumerable.Empty<KeyValuePair<string, IEnumerable<string>>>()
-                : request.Content.Headers).ToDictionary(p => p.Key, p => p.Value.ToArray())
-        });
+                : request.Content.Headers));
+            var url = target.ToString();
+            detailed.Write("relayUpstreamRequest", new { id = traceId, method = request.Method.Method, url, headers },
+                DetailedTrafficLog.SizeOf(headers) + DetailedTrafficLog.SizeOf(url));
+        }
+        var sending = Stopwatch.GetTimestamp();
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        detailed.Write("relayUpstreamResponse", new
+        timing.UpstreamMs = LatencyWindow.ElapsedMs(sending);
+        if (detailed.IsActive)
         {
-            id = traceId, statusCode = (int)response.StatusCode,
-            headers = response.Headers.Concat(response.Content.Headers).ToDictionary(p => p.Key, p => p.Value.ToArray())
-        });
+            var headers = Snapshot(response.Headers.Concat(response.Content.Headers));
+            detailed.Write("relayUpstreamResponse", new
+            {
+                id = traceId, statusCode = (int)response.StatusCode, upstreamMs = timing.UpstreamMs, headers
+            }, DetailedTrafficLog.SizeOf(headers));
+        }
         context.Response.StatusCode = (int)response.StatusCode;
         var responseExcluded = Excluded(response.Headers.Connection);
         foreach (var header in response.Headers.Concat(response.Content.Headers))
@@ -227,9 +296,14 @@ public sealed class RelayService : IAsyncDisposable
 
         if (response.Headers.Location is { IsAbsoluteUri: true } location && location.Authority == target.Authority)
             context.Response.Headers.Location = $"{context.Request.Scheme}://{context.Request.Host}{location.PathAndQuery}{location.Fragment}";
+        var receiving = Stopwatch.GetTimestamp();
         if (!HttpMethods.IsHead(context.Request.Method) && (int)response.StatusCode is not (204 or 205 or 304))
             await response.Content.CopyToAsync(new TrafficTapStream(context.Response.Body, onWrite: bytes =>
-                detailed.Write("relayResponseBody", new { id = traceId, payload = DetailedTrafficLog.Payload(bytes.Span) })), ct);
+            {
+                if (detailed.IsActive)
+                    detailed.Write("relayResponseBody", new { id = traceId, payload = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
+            }), ct);
+        timing.ResponseBodyMs = LatencyWindow.ElapsedMs(receiving);
         StatusChanged?.Invoke(response.StatusCode == HttpStatusCode.Unauthorized
             ? RelayStatus.SessionExpired
             : RelayStatus.RunningConnectedToBackend);
@@ -247,22 +321,27 @@ public sealed class RelayService : IAsyncDisposable
         remote.Options.SetRequestHeader(NameHeader, name);
         remote.Options.SetRequestHeader(SessionHeader, sessionToken);
         remote.Options.SetRequestHeader(NgrokSkipBrowserWarningHeader, "1");
+        remote.Options.SetRequestHeader(TraceHeader, traceId);
         if (apiKey.Length > 0) remote.Options.SetRequestHeader(ApiKeyHeader, apiKey);
         var wsTarget = new UriBuilder(target) { Scheme = target.Scheme == "https" ? "wss" : "ws" };
-        detailed.Write("relayWebSocketConnect", new
+        if (detailed.IsActive)
         {
-            id = traceId, url = wsTarget.Uri.ToString(),
-            remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-            headers = context.Request.Headers.ToDictionary(p => p.Key, p => p.Value.ToArray()),
-            playerId, name, sessionToken
-        });
+            var headers = Snapshot(context.Request.Headers);
+            var url = wsTarget.Uri.ToString();
+            detailed.Write("relayWebSocketConnect", new
+            {
+                id = traceId, url, remoteAddress = context.Connection.RemoteIpAddress?.ToString(), headers, playerId, name, sessionToken
+            }, DetailedTrafficLog.SizeOf(headers) + DetailedTrafficLog.SizeOf(url));
+        }
+        var connecting = Stopwatch.GetTimestamp();
         using (var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             connectTimeout.CancelAfter(TimeSpan.FromSeconds(10));
             await remote.ConnectAsync(wsTarget.Uri, connectTimeout.Token);
         }
+        var connectMs = LatencyWindow.ElapsedMs(connecting);
         using var local = await context.WebSockets.AcceptWebSocketAsync(remote.SubProtocol);
-        detailed.Write("relayWebSocketConnected", new { id = traceId, url = wsTarget.Uri.ToString(), subProtocol = remote.SubProtocol });
+        detailed.Write("relayWebSocketConnected", new { id = traceId, url = wsTarget.Uri.ToString(), subProtocol = remote.SubProtocol, connectMs });
         StatusChanged?.Invoke(RelayStatus.RunningConnectedToBackend);
         using var pumps = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var toRemote = Pump(local, remote, traceId, "clientToBackend", pumps.Token);
@@ -300,13 +379,15 @@ public sealed class RelayService : IAsyncDisposable
                 });
                 return;
             }
+            var forwarding = Stopwatch.GetTimestamp();
             await destination.SendAsync(new ArraySegment<byte>(buffer, 0, result.Count),
                 result.MessageType, result.EndOfMessage, ct);
-            detailed.Write("relayWebSocketFrame", new
+            if (detailed.IsActive) detailed.Write("relayWebSocketFrame", new
             {
                 id = traceId, direction, messageType = result.MessageType.ToString(), result.EndOfMessage,
+                forwardMs = LatencyWindow.ElapsedMs(forwarding),
                 payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
-            });
+            }, result.Count);
         }
     }
 
@@ -316,6 +397,7 @@ public sealed class RelayService : IAsyncDisposable
         if (emotes is not null) { await emotes.DisposeAsync(); emotes = null; }
         if (app is not null) { await app.StopAsync(); await app.DisposeAsync(); app = null; }
         client.Dispose(); certificate?.Dispose(); stopping.Dispose();
+        await detailed.FlushAsync();
         detailed.Dispose();
         sessionToken = ""; apiKey = "";
     }

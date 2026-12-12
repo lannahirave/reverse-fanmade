@@ -12,6 +12,8 @@ public sealed record WireReceiveResult(
     IReadOnlyList<ulong> AcknowledgedSequences, IReadOnlyList<WireDatagram> Outgoing)
 {
 
+    public IReadOnlyList<TimeSpan> RoundTrips { get; init; } = [];
+
     public IReadOnlyList<WireContent> Contents => IsDuplicate ? Array.Empty<WireContent>() : Packet.Contents;
 }
 
@@ -132,8 +134,10 @@ public sealed class WireConnection
         _channels = channels;
         _received = received;
         _receiveFloor = floor;
+        var roundTrips = new List<TimeSpan>();
         foreach (ulong sequence in acknowledged)
         {
+            if (_retained[sequence].Attempt == 1) roundTrips.Add(_time.GetElapsedTime(_retained[sequence].LastSent));
             _retainedBytes -= _retained[sequence].Bytes.Length;
             _retained.Remove(sequence);
         }
@@ -145,7 +149,8 @@ public sealed class WireConnection
             outgoing.Add(response);
             Emit(response);
         }
-        return new(packet, false, applications.AsReadOnly(), acknowledged.ToArray(), outgoing.AsReadOnly());
+        return new(packet, false, applications.AsReadOnly(), acknowledged.ToArray(), outgoing.AsReadOnly())
+            { RoundTrips = roundTrips.AsReadOnly() };
     }
 
     private void ValidateBinding(WirePacket packet)

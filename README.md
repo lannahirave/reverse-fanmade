@@ -86,6 +86,8 @@ locations when detailed logging is on. Each entry has a UTC timestamp and
 records its traffic direction. HTTP entries include the full URL, addresses,
 ports, headers, and body chunks. WebSocket and signaling entries include full
 payload bytes as Base64, with readable UTF-8 alongside them when valid.
+Entries also record how long matchmaking, requests, notifications and player
+packets take; see [timing records](backend/LOGGING.md#timing-records).
 These files include credentials and other private data without redaction.
 
 ## License and ownership

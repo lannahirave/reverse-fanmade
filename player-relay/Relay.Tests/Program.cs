@@ -37,6 +37,7 @@ Check(!RelaySettings.IsValidServerApiKey(new string('a', 16) + "\n") && !RelaySe
       "server API key helper refuses a trailing line break and 15 characters");
 Check(RelaySettings.IsValidServerApiKey("") && RelaySettings.IsValidServerApiKey(new string('a', 16)) && RelaySettings.IsValidServerApiKey(new string('a', 128)) &&
       RelaySettings.IsValidServerApiKey("Key.with-all_kinds09"), "well-formed server API keys are accepted");
+var traces = new System.Collections.Concurrent.ConcurrentBag<string>();
 var expectedName = Convert.ToBase64String(Encoding.UTF8.GetBytes(player.Username));
 var builder = WebApplication.CreateBuilder();
 builder.Logging.ClearProviders();
@@ -61,6 +62,7 @@ upstream.Run(async context =>
         context.Request.Headers[RelayService.NameHeader] != expectedName ||
         context.Request.Headers[RelayService.SessionHeader] != accountToken)
     { context.Response.StatusCode = 403; return; }
+    if (context.Request.Headers[RelayService.TraceHeader] is { Count: 1 } trace) traces.Add(trace[0]!);
     if (context.WebSockets.IsWebSocketRequest)
     {
         using var ws = await context.WebSockets.AcceptWebSocketAsync("relay-test");
@@ -108,6 +110,7 @@ try
     request.Headers.TryAddWithoutValidation(RelayService.NameHeader, "spoof");
     request.Headers.TryAddWithoutValidation(RelayService.SessionHeader, "spoof");
     request.Headers.TryAddWithoutValidation(RelayService.ApiKeyHeader, "spoof");
+    request.Headers.TryAddWithoutValidation(RelayService.TraceHeader, "spoof");
     using var response = await client.SendAsync(request);
     Check((int)response.StatusCode == 201, "status, injected identity and API key override");
     Check((await response.Content.ReadAsByteArrayAsync()).SequenceEqual(bytes), "binary HTTP body preserved");
@@ -150,16 +153,25 @@ try
                 return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
             }).ToArray();
     }
+    await relay.FlushDetailedLogsAsync();
     var entries = ReadDetailedLines().Select(line => JsonNode.Parse(line)!).ToArray();
     Check(entries.Any(entry => entry["type"]?.GetValue<string>() == "relayLoginRequest" &&
         entry["data"]?["payload"]?["Utf8"]?.GetValue<string>()?.Contains("\"username\"", StringComparison.Ordinal) == true),
         "detailed relay login includes the username");
     var patchId = entries.First(entry => entry["type"]?.GetValue<string>() == "relayRequestStart" &&
         entry["data"]?["rawTarget"]?.GetValue<string>() == "/echo?q=a%2Fb&x=1")["data"]!["id"]!.GetValue<string>();
+    Check(traces.Contains(patchId) && !traces.Contains("spoof"), "backend receives the relay's own trace ID");
+    var ended = entries.Single(entry => entry["type"]?.GetValue<string>() == "relayResponseEnd" && entry["data"]?["id"]?.GetValue<string>() == patchId)["data"]!;
+    Check(ended["upstreamMs"]!.GetValue<double>() > 0 && ended["responseBodyMs"]!.GetValue<double>() >= 0
+        && ended["durationMs"]!.GetValue<double>() >= ended["upstreamMs"]!.GetValue<double>(), "detailed relay request timing");
+    Check(entries.Any(entry => entry["type"]?.GetValue<string>() == "relayUpstreamConnect" && entry["data"]?["error"] is null
+        && entry["data"]?["connectMs"]?.GetValue<double>() > 0), "detailed relay connection timing");
     byte[] Captured(string type, string id) => entries.Where(entry => entry["type"]?.GetValue<string>() == type &&
         entry["data"]?["id"]?.GetValue<string>() == id)
         .SelectMany(entry => Convert.FromBase64String(entry["data"]!["payload"]!["Base64"]!.GetValue<string>()))
         .ToArray();
+    Check(entries.Where(entry => entry["type"]?.GetValue<string>() == "relayWebSocketConnected").All(entry =>
+        traces.Contains(entry["data"]!["id"]!.GetValue<string>()) && entry["data"]!["connectMs"]!.GetValue<double>() > 0), "detailed relay WebSocket connection timing");
     Check(Captured("relayRequestBody", patchId).SequenceEqual(bytes), "detailed relay HTTP request body is exact");
     Check(Captured("relayResponseBody", patchId).SequenceEqual(bytes), "detailed relay HTTP response body is exact");
     var socketId = entries.First(entry => entry["type"]?.GetValue<string>() == "relayRequestStart" &&
@@ -177,13 +189,16 @@ try
     Check(!ReadDetailedLines().Any(line => line.Contains("relay-test-api-key", StringComparison.Ordinal)),
         "detailed relay log never records the server API key");
     relay.DetailedLogsEnabled = false;
+    await relay.FlushDetailedLogsAsync();
     var count = ReadDetailedLines().Length;
     using (var quiet = await client.GetAsync($"http://127.0.0.1:{relayPort}/echo"))
         Check((int)quiet.StatusCode == 201, "relay continues when detailed logging is off");
+    await relay.FlushDetailedLogsAsync();
     Check(ReadDetailedLines().Length == count, "detailed relay logging stops live");
     relay.DetailedLogsEnabled = true;
     using (var resumed = await client.GetAsync($"http://127.0.0.1:{relayPort}/echo"))
         Check((int)resumed.StatusCode == 201, "relay continues when detailed logging resumes");
+    await relay.FlushDetailedLogsAsync();
     Check(ReadDetailedLines().Length > count, "detailed relay logging resumes live");
     {
         var malformed = new RelayService(Path.Combine(certDirectory, "malformed-logs")) { DanceDataLocator = () => null };
@@ -195,6 +210,20 @@ try
         }
         catch (RelayException ex) { Check(ex.Code == RelayErrorCode.InvalidServerApiKey, "relay start refuses a non-Latin server API key before sign-in"); }
         finally { await malformed.DisposeAsync(); }
+    }
+    {
+        var unreachableLogs = Path.Combine(certDirectory, "unreachable-logs");
+        var unreachable = new RelayService(unreachableLogs) { DetailedLogsEnabled = true, DanceDataLocator = () => null };
+        try
+        {
+            await unreachable.StartAsync(new RelaySettings { Username = player.Username, BackendAddress = $"http://127.0.0.1:{Port()}" }, Port(), Port(), certDirectory);
+            Check(false, "unreachable backend is reported at sign-in");
+        }
+        catch (RelayException ex) { Check(ex.Code == RelayErrorCode.ServerUnreachable, "unreachable backend is reported at sign-in"); }
+        finally { await unreachable.DisposeAsync(); }
+        Check(Directory.GetFiles(unreachableLogs).SelectMany(File.ReadLines).Select(line => JsonNode.Parse(line)!).Any(entry =>
+            entry["type"]?.GetValue<string>() == "relayUpstreamConnect" && entry["data"]?["error"]?.GetValue<string>() == "SocketException"),
+            "detailed relay log records the failed connection");
     }
     foreach (var (rejectedKey, rejectedCase) in new[] { ("wrong-key-0123456789abcdef", "wrong"), ("", "missing") })
     {
