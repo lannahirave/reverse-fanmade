@@ -58,6 +58,10 @@ internal static class Program
             ("dance events: rate limit and bounded mailbox", EmoteHubTests.Bounds),
             ("access gate: key check", AccessGateTests.Gate),
             ("access gate: option validation", AccessGateTests.Options),
+            ("server mode: settings, overrides and the notice", ServerModeTests.Defaults),
+            ("server mode: created, kept, chosen and no key", ServerModeTests.Key),
+            ("server mode: clear errors", ServerModeTests.Problems),
+            ("old log files are deleted after the retention time", ServerModeTests.Cleanup),
         ];
         var failures = 0;
         foreach (var test in tests)

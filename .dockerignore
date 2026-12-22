@@ -1,0 +1,9 @@
+*
+!global.json
+!traffic
+!backend
+**/bin
+**/obj
+**/logs
+**/data
+**/artifacts

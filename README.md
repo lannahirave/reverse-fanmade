@@ -3,7 +3,7 @@
 An unofficial, experimental, self-hosted community server backend and desktop
 relay for Resident Evil Re:Verse. It is intended to let players connect their
 existing game installations to a community-hosted server and play together
-over a private ZeroTier network.
+over the internet, a VPN or a home network.
 
 ⚠️ Disclaimer
 This software is an open-source project developed for the community and is not affiliated with any organization or institution.
@@ -31,7 +31,9 @@ one.
 
 The backend is designed for a small private group rather than a public hosted
 service. The host runs the backend, each player runs one local relay, and the
-relays communicate with the host through the ZeroTier network.
+relays communicate with the host over any network that reaches it: the
+internet, a VPN such as ZeroTier or Tailscale, or a home network. The backend
+also runs on a rented server; see [Run a server](DEPLOY.md).
 
 The project does not include the game, game assets, or a license to use them.
 Players must obtain their own lawful copy and any required permissions.

@@ -1,0 +1,23 @@
+name: reverse
+
+services:
+  server:
+    image: ghcr.io/lannahirave/reverse-server:${VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "6080:6080/tcp"
+      - "5070:5070/udp"
+    environment:
+      Server__PublicHost: ${PUBLIC_HOST:-}
+      Server__Players: ${PLAYERS:-6}
+      Server__FillWaitSeconds: ${FILL_WAIT:-15}
+      Access__ApiKey: ${API_KEY:-}
+    volumes:
+      - data:/data
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  data:

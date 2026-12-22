@@ -132,6 +132,39 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  build-server-image:
+    needs: build-test-publish
+    strategy:
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/lannahirave/reverse-server:${{ inputs.release_tag }}-${{ matrix.architecture }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Build server image
+        run: docker build --tag "$IMAGE" .
+
+      - name: Test server image
+        run: bash deploy/test-image.sh "$IMAGE"
+
+      - name: Push server image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+
   publish-release:
     name: Publish GitHub release
     needs:
@@ -180,3 +213,30 @@ jobs:
 
           echo "Release URL:"
           gh release view "$RELEASE_TAG" --json url --jq .url
+
+  publish-server-image:
+    name: Publish server image
+    needs:
+      - build-server-image
+      - publish-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Tag server image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          IMAGE: ghcr.io/lannahirave/reverse-server
+        run: |
+          set -euo pipefail
+
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          tags=(--tag "$IMAGE:$RELEASE_TAG")
+          if [[ "$(gh release view --json tagName --jq .tagName)" == "$RELEASE_TAG" ]]; then
+            tags+=(--tag "$IMAGE:latest")
+          fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$RELEASE_TAG-amd64" "$IMAGE:$RELEASE_TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG"

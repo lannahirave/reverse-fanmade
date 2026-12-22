@@ -14,7 +14,20 @@ using ReVerse.Capture.Signaling;
 using ReVerse.Capture.Serialization;
 using ReVerse.Traffic;
 
+if (args is ["--health", var healthPort])
+    return int.TryParse(healthPort, out var port) && await ServerMode.IsHealthyAsync(port) ? 0 : 1;
+
 var builder = WebApplication.CreateBuilder(args);
+string? serverNotice = null;
+Exception? serverProblem = null;
+try
+{
+    serverNotice = await ServerMode.ApplyAsync(builder.Configuration, builder.Environment.ContentRootPath, ServerMode.DetectPublicHostAsync);
+}
+catch (Exception exception)
+{
+    serverProblem = exception;
+}
 var logDirectory = Path.GetFullPath(builder.Configuration["Capture:LogDirectory"] ?? "logs", builder.Environment.ContentRootPath);
 Log.Logger = BackendLogging.Create(logDirectory);
 builder.Logging.ClearProviders();
@@ -22,6 +35,11 @@ builder.Services.AddSerilog();
 try
 {
     Log.ForContext("UserFacing", true).Information("Starting the backend...");
+    if (serverProblem is not null)
+    {
+        Log.ForContext("UserFacing", true).Fatal("{Problem:l}", serverProblem.Message);
+        throw serverProblem;
+    }
 
 
     builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = null);
@@ -94,6 +112,7 @@ try
     builder.Services.AddSingleton<MatchmakingCoordinator>();
     builder.Services.AddHostedService(provider => provider.GetRequiredService<MatchmakingCoordinator>());
     builder.Services.AddHostedService<ServerTimingLog>();
+    builder.Services.AddHostedService<LogCleanup>();
     builder.Services.AddSingleton<MatchmakingEndpoints>();
     builder.Services.AddSingleton(provider => new EmoteHub(provider.GetRequiredService<MatchmakingCoordinator>()));
     builder.Services.AddSingleton<RelayAccounts>();
@@ -119,6 +138,8 @@ try
             Log.ForContext("UserFacing", true).Information("Server API key required.");
         else
             Log.ForContext("UserFacing", true).Warning("No server API key is set (Access:ApiKey). Anyone who can reach this backend can use it.");
+        if (serverNotice is not null)
+            Console.WriteLine(serverNotice);
         Log.ForContext("UserFacing", true).Information("Log files are in {LogDirectory:l}. Backend and request files roll at 1 MB.", logDirectory);
         Log.ForContext("UserFacing", true).Information("UDP conversation logging is {UdpLogging:l}; readable and JSON files roll at 10 MB.", udpLogging.Enabled ? "on" : "off");
         Log.ForContext("UserFacing", true).Information("Full traffic recording is {Recording:l}. Ordinary diagnostic logs are always written.",
@@ -208,5 +229,6 @@ finally
 {
     await Log.CloseAndFlushAsync();
 }
+return Environment.ExitCode;
 
 internal sealed record RelayLoginRequest(string? Username);

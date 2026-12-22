@@ -4,6 +4,7 @@ public sealed class CaptureOptions
 {
     public string LogDirectory { get; set; } = "logs";
     public string DetailedLogsControlFile { get; set; } = "detailed-logs.enabled";
+    public int LogRetentionDays { get; set; }
     public int MaxCapturedBodyBytes { get; set; } = 1024 * 1024;
     public bool RedactSensitiveHeaders { get; set; } = true;
     public int ResponseStatusCode { get; set; } = 200;
@@ -14,6 +15,8 @@ public sealed class CaptureOptions
     {
         if (MaxCapturedBodyBytes is < 0 or > 64 * 1024 * 1024)
             throw new ArgumentException("Capture:MaxCapturedBodyBytes must be between 0 and 67108864 bytes.");
+        if (LogRetentionDays is < 0 or > 3650)
+            throw new ArgumentException("Capture:LogRetentionDays must be between 0 and 3650; 0 keeps every file.");
         if (ResponseStatusCode is < 200 or > 599)
             throw new ArgumentException("Capture:ResponseStatusCode must be between 200 and 599.");
         if (string.IsNullOrWhiteSpace(LogDirectory) || string.IsNullOrWhiteSpace(ResponseContentType)

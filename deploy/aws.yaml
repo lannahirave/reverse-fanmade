@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ReVerse server on one small EC2 instance with a fixed address and nightly updates.
+
+Parameters:
+  ApiKey:
+    Type: String
+    Description: Key that players enter in the relay. 16 to 128 letters, digits, dots, dashes or underscores.
+    AllowedPattern: "[A-Za-z0-9._-]{16,128}"
+  Players:
+    Type: Number
+    Description: Players per match.
+    Default: 6
+    MinValue: 2
+    MaxValue: 10
+  FillWait:
+    Type: Number
+    Description: Seconds to wait for more players before a smaller group starts. 0 always waits for the full number.
+    Default: 15
+    MinValue: 0
+    MaxValue: 100
+  InstanceType:
+    Type: String
+    Default: t4g.micro
+    AllowedValues: [t4g.nano, t4g.micro, t4g.small, t4g.medium]
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+
+Resources:
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ReVerse server
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 6080, ToPort: 6080, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: udp, FromPort: 5070, ToPort: 5070, CidrIp: 0.0.0.0/0 }
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Image
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref Profile
+      SecurityGroupIds: [!GetAtt Firewall.GroupId]
+      MetadataOptions:
+        HttpTokens: required
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeSize: 16, VolumeType: gp3, Encrypted: true }
+      Tags:
+        - { Key: Name, Value: ReVerse server }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          for _ in $(seq 60); do
+            [ "$(curl -s --max-time 5 https://checkip.amazonaws.com)" = "${Address}" ] && break
+            sleep 5
+          done
+          export HOME=/root PUBLIC_HOST=${Address} PLAYERS=${Players} FILL_WAIT=${FillWait} API_KEY=${ApiKey}
+          curl -fsSL --retry 10 --retry-all-errors https://raw.githubusercontent.com/lannahirave/reverse-fanmade/main/deploy/install.sh | bash
+
+  AddressAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      InstanceId: !Ref Server
+
+Outputs:
+  BackendServer:
+    Description: Players enter this as Backend server in the relay, together with the key you chose. Ready about three minutes after the stack.
+    Value: !Sub http://${Address}:6080
