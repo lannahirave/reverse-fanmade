@@ -1,25 +1,21 @@
 # Host quick start
 
-This guide is for the player who hosts the community backend. The backend is
-reachable through the host's ZeroTier address; every player runs their own
-local relay and points it at that address.
+This guide is for the player who hosts the community backend on their own
+computer. Every player runs their own local relay and points it at the host's
+address. To run the backend on a rented server instead, see
+[Run a server](DEPLOY.md).
 
 Download the backend and relay packages from the [ReVerse v0.2.0 release](https://github.com/lannahirave/reverse-fanmade/releases/tag/v0.2.0).
 
-## 1. Join the ZeroTier network
+## 1. Connect the players
 
-Install ZeroTier on every computer, join the same network, and authorize every
-member in the ZeroTier controller. Give the other players the network ID.
+Every player must be able to reach your computer. The easiest way at home is a
+VPN such as ZeroTier or Tailscale: install it on every computer and join the same
+network. In ZeroTier, also authorize every member in the controller and give the
+other players the network ID.
 
-Find the host's managed IPv4 address. On Windows, open a terminal and run:
-
-```text
-ipconfig
-```
-
-Use the IPv4 address under the adapter whose name contains `ZeroTier`. It will
-usually look like `10.x.x.x`. Do not give players `127.0.0.1` or a normal
-home-LAN address.
+Players in your own home network need no VPN. For other ways, such as port
+forwarding, see [Choose the address for players](SETUP.md#choose-the-address-for-players).
 
 ## 2. Open the host ports
 
@@ -31,7 +27,7 @@ New-NetFirewallRule -DisplayName "ReVerse signaling UDP" -Direction Inbound -Pro
 ```
 
 On Linux or Steam Deck, allow TCP `6080` and UDP `5070` in the firewall used by
-the host. ZeroTier must also be allowed to communicate on the managed network.
+the host. A VPN must be allowed to communicate as well.
 
 ## 3. Start the backend on Windows
 
@@ -39,8 +35,9 @@ the host. ZeroTier must also be allowed to communicate on the managed network.
 2. Start `Relay.Avalonia.exe` from the relay package.
 3. Open the **Host** tab.
 4. In **Backend host**, choose the folder containing `ReVerse.Capture.exe`.
-5. Click **Detect** next to the ZeroTier address and check that the detected
-   address is the host's managed address.
+5. Check **Address for players**. The app fills in an address of this computer,
+   preferably from a VPN. Click **Detect** to choose another one, or type an
+   address.
 6. Set **Players** to the intended group size, from 2 through 10.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
@@ -82,7 +79,7 @@ Add that value to the game's Steam launch options before starting the game.
 
 Send each player:
 
-1. The ZeroTier network ID.
+1. The network ID or invitation of the VPN, if you use one.
 2. The copied **Player connection URL**, such as `http://10.205.138.26:6080`.
 3. The launch option shown above.
 4. The **Server API key**, if you set one. Use **Copy** next to it.
@@ -100,7 +97,7 @@ glibc 2.34 or later. The Avalonia host panel also works on Linux and Steam Deck.
 3. Open the **Host** tab, then click **Browse** and select
    the folder containing
    `ReVerse.Capture`.
-4. Click **Detect** and verify the ZeroTier address.
+4. Check **Address for players**. Click **Detect** to choose another one.
 5. Set **Players** to the desired match size from 2 through 10.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
@@ -113,7 +110,7 @@ glibc 2.34 or later. The Avalonia host panel also works on Linux and Steam Deck.
 8. Use **Stop backend** in the app when finished.
 
 The long terminal form remains available if you do not want to use the host
-panel. Replace `10.205.138.26` below with the host's ZeroTier IPv4 address,
+panel. Replace `10.205.138.26` below with the host's address,
 then run:
 
 ```bash
@@ -139,9 +136,9 @@ export Signaling__RegistrationFieldBIsPeerNumber=true
 Change `Matchmaking__Rulesets__match_master=2` to a value from 2 through 10
 when a different match size is needed. Add
 `Matchmaking__PartialMatchWaitSeconds=15` to let a smaller group of at least
-2 start after the search has been unchanged for 15 seconds. If binding to the managed address
-fails, use `ASPNETCORE_URLS=http://0.0.0.0:6080`; keep
-`Signaling__PublicHost` set to the ZeroTier address.
+2 start after the search has been unchanged for 15 seconds. For a public address or
+host name that does not belong to the computer itself, use
+`ASPNETCORE_URLS=http://0.0.0.0:6080` and set only `Signaling__PublicHost` to it.
 
 The Linux relay is started with:
 
@@ -159,6 +156,5 @@ Start the backend first, then all relays, then launch the game on every
 computer with the local relay option. Have everyone search at roughly the
 same time. Keep the backend and relay windows open while playing.
 
-For remote players, the Player connection URL is the host's ZeroTier address on port
-6080. The game launch option always points to the player's own computer at
+For remote players, the Player connection URL is the host's address on port 6080. The game launch option always points to the player's own computer at
 `127.0.0.1:5080`.

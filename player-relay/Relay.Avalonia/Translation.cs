@@ -114,8 +114,8 @@ public sealed class Translation
     public required string BrowseBackendTooltip { get; init; }
     public required string GuideButton { get; init; }
     public required string GuideTooltip { get; init; }
-    public required string ZeroTierAddressLabel { get; init; }
-    public required string ZeroTierAddressTooltip { get; init; }
+    public required string HostAddressLabel { get; init; }
+    public required string HostAddressTooltip { get; init; }
     public required string DetectButton { get; init; }
     public required string DetectAddressTooltip { get; init; }
     public required string PlayersLabel { get; init; }
@@ -136,8 +136,9 @@ public sealed class Translation
     public required string BackendStoppingStatus { get; init; }
     public required string PleaseWait { get; init; }
     public required string SettingsLoadFailureStatus { get; init; }
-    public required string DetectingZeroTierStatus { get; init; }
-    public required string ZeroTierDetectedStatus { get; init; }
+    public required string DetectingAddressStatus { get; init; }
+    public required string AddressVpnFormat { get; init; }
+    public required string AddressLanFormat { get; init; }
     public required string SelectBackendFolderDialogTitle { get; init; }
     public required string BackendFolderMissingFormat { get; init; }
     public required string RelayStartErrorSuffix { get; init; }
@@ -150,13 +151,10 @@ public sealed class Translation
     public required string ErrorBackendEmptyAccountResponse { get; init; }
     public required string ErrorBackendInvalidAccountResponse { get; init; }
     public required string ErrorDetectionTimedOut { get; init; }
-    public required string ErrorIpconfigCouldNotStart { get; init; }
-    public required string ErrorIpconfigFailed { get; init; }
-    public required string ErrorIpconfigFailedFormat { get; init; }
-    public required string ErrorNoZeroTierAddress { get; init; }
+    public required string ErrorNoHostAddress { get; init; }
     public required string ErrorInvalidPlayerCount { get; init; }
     public required string ErrorInvalidFillWait { get; init; }
-    public required string ErrorInvalidZeroTierAddress { get; init; }
+    public required string ErrorInvalidHostAddress { get; init; }
     public required string ErrorBackendFolderDoesNotExist { get; init; }
     public required string ErrorBackendExecutableMissingFormat { get; init; }
     public required string ErrorBackendCommandRequired { get; init; }
@@ -221,14 +219,10 @@ public sealed class Translation
     public string GetDesktopErrorText(DesktopErrorCode code, string? detail, string? entryName) => code switch
     {
         DesktopErrorCode.DetectionTimedOut => ErrorDetectionTimedOut,
-        DesktopErrorCode.IpconfigCouldNotStart => ErrorIpconfigCouldNotStart,
-        DesktopErrorCode.IpconfigFailed => string.IsNullOrWhiteSpace(detail)
-            ? ErrorIpconfigFailed
-            : string.Format(CultureInfo.InvariantCulture, ErrorIpconfigFailedFormat, detail),
-        DesktopErrorCode.NoZeroTierAddress => ErrorNoZeroTierAddress,
+        DesktopErrorCode.NoHostAddress => ErrorNoHostAddress,
         DesktopErrorCode.InvalidPlayerCount => ErrorInvalidPlayerCount,
         DesktopErrorCode.InvalidFillWait => ErrorInvalidFillWait,
-        DesktopErrorCode.InvalidZeroTierAddress => ErrorInvalidZeroTierAddress,
+        DesktopErrorCode.InvalidHostAddress => ErrorInvalidHostAddress,
         DesktopErrorCode.BackendFolderDoesNotExist => ErrorBackendFolderDoesNotExist,
         DesktopErrorCode.BackendExecutableMissing => string.Format(CultureInfo.InvariantCulture, ErrorBackendExecutableMissingFormat, entryName ?? "ReVerse.Capture"),
         DesktopErrorCode.BackendCommandRequired => ErrorBackendCommandRequired,

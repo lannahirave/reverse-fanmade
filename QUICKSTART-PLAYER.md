@@ -1,15 +1,15 @@
 # Player quick start
 
 The host runs the shared backend. You run the Avalonia relay on your own
-computer and point it at the host through ZeroTier.
+computer and point it at the host.
 
 Download the relay package from the [ReVerse v0.2.0 release](https://github.com/lannahirave/reverse-fanmade/releases/tag/v0.2.0).
 
-## 1. Join the host's ZeroTier network
+## 1. Get the connection details
 
-Install ZeroTier, join the network ID supplied by the host, and wait until the
-host authorizes your member. Confirm that your computer has a managed address
-and that you can reach the host's ZeroTier address.
+If your group uses a VPN such as ZeroTier or Tailscale, install it, join the
+host's network and wait until the host authorizes you. Skip this if the host runs
+a server on the internet.
 
 Ask the host for the **Player connection URL**. It should look similar to:
 
@@ -17,8 +17,7 @@ Ask the host for the **Player connection URL**. It should look similar to:
 http://10.205.138.26:6080
 ```
 
-Use the host's ZeroTier address, not `127.0.0.1` and not a URL containing
-`localhost`.
+Do not use `127.0.0.1` or a URL containing `localhost`.
 
 ## 2. Start the relay
 
@@ -65,8 +64,8 @@ the relay talks to the host through the Player connection URL.
 
 ## 4. Test the connection
 
-On Windows, these checks can confirm that ZeroTier and the backend are
-reachable:
+On Windows, these checks can confirm that the backend is reachable. A server on
+the internet may not answer `ping`; the port check is what counts:
 
 ```powershell
 ping 10.205.138.26

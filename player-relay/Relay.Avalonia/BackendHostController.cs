@@ -1,168 +1,20 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 
 namespace ReVerse.Relay.Desktop;
 
-public static partial class ZeroTierHost
+public static class BackendCommand
 {
-    private static readonly TimeSpan DetectionTimeout = TimeSpan.FromSeconds(5);
-    public static string BackendEntryName => OperatingSystem.IsWindows() ? "ReVerse.Capture.exe" : "ReVerse.Capture";
-
-    public static async Task<string?> DetectAddressAsync(CancellationToken cancellationToken = default)
-    {
-        return OperatingSystem.IsWindows()
-            ? await DetectWindowsAddressAsync(cancellationToken)
-            : await DetectNetworkInterfaceAddressAsync(cancellationToken);
-    }
-
-    private static async Task<string?> DetectWindowsAddressAsync(CancellationToken cancellationToken)
-    {
-
-        var executable = Path.Combine(Environment.SystemDirectory, "ipconfig.exe");
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = executable,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            }
-        };
-
-        using var timeoutCts = new CancellationTokenSource(DetectionTimeout);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
-        Task<string>? outputTask = null;
-        Task<string>? errorTask = null;
-        var started = false;
-
-        try
-        {
-            if (!process.Start())
-                throw new DesktopException(DesktopErrorCode.IpconfigCouldNotStart);
-            started = true;
-
-            outputTask = process.StandardOutput.ReadToEndAsync(linkedCts.Token);
-            errorTask = process.StandardError.ReadToEndAsync(linkedCts.Token);
-            await process.WaitForExitAsync(linkedCts.Token);
-
-            var output = await outputTask;
-            var error = await errorTask;
-            if (process.ExitCode != 0)
-                throw new DesktopException(DesktopErrorCode.IpconfigFailed, detail: error.Trim());
-            return ParseAddress(output);
-        }
-        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            throw new DesktopException(DesktopErrorCode.DetectionTimedOut);
-        }
-        finally
-        {
-            if (started)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                        process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync();
-                }
-                catch (InvalidOperationException)
-                {
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                }
-            }
-
-            if (outputTask is not null || errorTask is not null)
-            {
-                try
-                {
-                    await Task.WhenAll(outputTask ?? Task.FromResult(string.Empty), errorTask ?? Task.FromResult(string.Empty));
-                }
-                catch (Exception) when (outputTask?.IsCanceled == true || errorTask?.IsCanceled == true)
-                {
-                }
-            }
-        }
-    }
-
-    private static async Task<string?> DetectNetworkInterfaceAddressAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await Task.Run(DetectNetworkInterfaceAddress, CancellationToken.None)
-                .WaitAsync(DetectionTimeout, cancellationToken);
-        }
-        catch (TimeoutException)
-        {
-            throw new DesktopException(DesktopErrorCode.DetectionTimedOut);
-        }
-    }
-
-    private static string? DetectNetworkInterfaceAddress()
-    {
-        foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (networkInterface.OperationalStatus != OperationalStatus.Up || !IsZeroTierInterface(networkInterface))
-                continue;
-
-            try
-            {
-                foreach (var address in networkInterface.GetIPProperties().UnicastAddresses)
-                {
-                    var value = address.Address;
-                    if (value.AddressFamily == AddressFamily.InterNetwork && IsUsableIpv4(value.ToString()))
-                        return value.ToString();
-                }
-            }
-            catch (NetworkInformationException)
-            {
-            }
-        }
-        return null;
-    }
-
-    private static bool IsZeroTierInterface(NetworkInterface networkInterface)
-    {
-        return networkInterface.Name.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase) ||
-               networkInterface.Description.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase) ||
-               networkInterface.Name.StartsWith("zt", StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static string? ParseAddress(string ipconfigOutput)
-    {
-        var zeroTierAdapter = false;
-        foreach (var rawLine in ipconfigOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var line = rawLine.TrimEnd();
-            if (line.Length > 0 && !char.IsWhiteSpace(line[0]) && line.EndsWith(':'))
-            {
-                zeroTierAdapter = line.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase);
-                continue;
-            }
-            if (!zeroTierAdapter || !line.Contains("IPv4", StringComparison.OrdinalIgnoreCase))
-                continue;
-            var match = Ipv4Pattern().Match(line);
-            if (match.Success && IsUsableIpv4(match.Value))
-                return match.Value;
-        }
-        return null;
-    }
+    public static string EntryName => OperatingSystem.IsWindows() ? "ReVerse.Capture.exe" : "ReVerse.Capture";
 
     public const int MaxFillWaitSeconds = 100;
 
-    public static string BuildCommand(string backendFolder, string address, int players, bool udpLoggingAllowed = false, int fillWaitSeconds = 0,
+    public static string Build(string backendFolder, string address, int players, bool udpLoggingAllowed = false, int fillWaitSeconds = 0,
         string serverApiKey = "")
     {
         var folder = Path.GetFullPath(backendFolder.Trim().Trim('"'));
-        var ip = ValidateAddress(address);
+        var host = HostAddress.Validate(address);
         var apiKey = ValidateApiKey(serverApiKey);
         if (players is < 2 or > 10)
             throw new DesktopArgumentOutOfRangeException(DesktopErrorCode.InvalidPlayerCount, nameof(players));
@@ -176,12 +28,12 @@ public static partial class ZeroTierHost
             $"Matchmaking__Rulesets__match_master={players}",
             $"Matchmaking__PartialMatchWaitSeconds={fillWaitSeconds}",
             "Matchmaking__IgnorePlayerAttributes=true",
-            $"ASPNETCORE_URLS={BuildBackendUrl(ip)}",
+            $"ASPNETCORE_URLS={HostAddress.ListenUrl(host)}",
             "Signaling__Enabled=true",
             $"UdpLogging__Enabled={udpLoggingAllowed.ToString().ToLowerInvariant()}",
             "Signaling__PeerDiagnostics=true",
             "Signaling__BindAddress=0.0.0.0",
-            $"Signaling__PublicHost={ip}",
+            $"Signaling__PublicHost={host}",
             "Signaling__Port=5070",
             "Signaling__PublicPort=5070",
             "Signaling__ExperimentalReplies=true",
@@ -194,18 +46,18 @@ public static partial class ZeroTierHost
         var controlSetting = $"Capture__DetailedLogsControlFile={RelaySettings.DetailedLogsControlFile}";
         return OperatingSystem.IsWindows()
             ? string.Join(" && ", settings.Append(controlSetting).Select(setting => $"set \"{setting}\"")) +
-              $" && \"{Path.Combine(folder, BackendEntryName)}\""
+              $" && \"{Path.Combine(folder, EntryName)}\""
             : string.Join(' ',
             [
                 "env",
                 .. settings,
                 $"'{controlSetting.Replace("'", "'\\''", StringComparison.Ordinal)}'",
-                $"./{BackendEntryName}"
+                $"./{EntryName}"
             ]);
     }
 
-    public static string GetBackendEntryPath(string backendFolder) =>
-        Path.Combine(Path.GetFullPath(backendFolder.Trim().Trim('"')), BackendEntryName);
+    public static string GetEntryPath(string backendFolder) =>
+        Path.Combine(Path.GetFullPath(backendFolder.Trim().Trim('"')), EntryName);
 
     public static string GenerateApiKey() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
@@ -217,31 +69,6 @@ public static partial class ZeroTierHost
             throw new DesktopException(DesktopErrorCode.InvalidServerApiKey);
         return value;
     }
-
-    public static string BuildBackendUrl(string address) => $"http://{ValidateAddress(address)}:6080";
-
-    public static bool IsDetectedAddress(string? currentAddress, string? detectedAddress) =>
-        detectedAddress is not null && string.Equals(currentAddress?.Trim(), detectedAddress, StringComparison.Ordinal);
-
-    private static string ValidateAddress(string address)
-    {
-        var value = address.Trim();
-        if (!IsUsableIpv4(value))
-            throw new DesktopException(DesktopErrorCode.InvalidZeroTierAddress);
-        return value;
-    }
-
-    private static bool IsUsableIpv4(string value)
-    {
-        return IPAddress.TryParse(value, out var address) &&
-               address.AddressFamily == AddressFamily.InterNetwork &&
-               !IPAddress.IsLoopback(address) &&
-               !value.StartsWith("169.254.", StringComparison.Ordinal) &&
-               value != "0.0.0.0";
-    }
-
-    [GeneratedRegex(@"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")]
-    private static partial Regex Ipv4Pattern();
 }
 
 internal sealed class BackendHostController : IAsyncDisposable
@@ -263,11 +90,11 @@ internal sealed class BackendHostController : IAsyncDisposable
     public void Start(string backendFolder, string command)
     {
         var folder = Path.GetFullPath(backendFolder.Trim().Trim('"'));
-        var launcher = ZeroTierHost.GetBackendEntryPath(folder);
+        var launcher = BackendCommand.GetEntryPath(folder);
         if (!Directory.Exists(folder))
             throw new DesktopException(DesktopErrorCode.BackendFolderDoesNotExist);
         if (!File.Exists(launcher))
-            throw new DesktopException(DesktopErrorCode.BackendExecutableMissing, entryName: ZeroTierHost.BackendEntryName);
+            throw new DesktopException(DesktopErrorCode.BackendExecutableMissing, entryName: BackendCommand.EntryName);
         command = command.Trim();
         if (command.Length == 0)
             throw new DesktopException(DesktopErrorCode.BackendCommandRequired);

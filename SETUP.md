@@ -2,7 +2,9 @@
 
 This project provides a small local relay for each player and a community
 backend that the host runs for the group. The game connects to the local relay
-on `127.0.0.1:5080`; the relay connects to the host through ZeroTier.
+on `127.0.0.1:5080`; the relay connects to the host over any network that
+reaches it. To run the backend on a rented server instead of a player's computer,
+see [Run a server](DEPLOY.md).
 
 ## Components
 
@@ -19,8 +21,8 @@ files in the same folder. The Linux packages need glibc 2.34 or later. See
 The Avalonia relay runs on Windows and Linux. Open the **Host** tab
 for the hosting controls. Windows hosts select the folder containing
 `ReVerse.Capture.exe`; Linux and Steam Deck hosts select the folder containing
-`ReVerse.Capture`. The app detects the ZeroTier address and starts or stops the
-backend for you.
+`ReVerse.Capture`. The app finds the addresses of the computer and starts or
+stops the backend for you.
 
 ## Get the packages
 
@@ -70,25 +72,34 @@ one writes `artifacts/linux-backend`, `artifacts/linux-relay` and their ZIP
 files. The packages need the glibc version of the system they were built on or
 later, so build releases on Ubuntu 22.04.
 
-## ZeroTier network
+## Choose the address for players
 
-1. Install ZeroTier on the host and every player computer.
-2. Create or choose one private ZeroTier network.
-3. Give every player the network ID.
-4. Authorize every member in the ZeroTier controller.
-5. Find the host's managed IPv4 address.
+The relays of all players must be able to reach the host's computer. Choose one
+way:
 
-On Windows, run `ipconfig` and use the IPv4 address under the adapter whose
-name contains `ZeroTier`. On Linux, use the address shown by the ZeroTier
-client or inspect the managed interface with `ip -4 addr`.
+| Way | Address to give to players |
+| --- | --- |
+| A VPN such as ZeroTier or Tailscale, joined by every player | The host's address in that VPN, often `10.x.x.x` or `100.x.x.x` |
+| The same home network | The host's address in that network, often `192.168.x.x` |
+| Port forwarding in the host's router | The public IP address or a host name that points to it |
+| A rented server | See [Run a server](DEPLOY.md) |
 
-The address normally looks like `10.x.x.x`. Call it `HOST_ZT_IP` below. A
-player receives this address as part of the Player connection URL;
-`127.0.0.1` is only for the game-to-relay connection on that same computer.
+For ZeroTier, create one private network, give every player the network ID and
+authorize every member in the ZeroTier controller.
+
+For port forwarding, forward TCP `6080` and UDP `5070` to the host's computer.
+This does not work when the internet provider shares one public address between
+several customers. Some routers also do not let the host's own computer use the
+public address; a VPN or a rented server avoids both problems. Set a
+[server API key](#server-api-key) when the backend is reachable from the
+internet.
+
+The Player connection URL contains this address. `127.0.0.1` is only for the
+game-to-relay connection on the same computer.
 
 ## Network ports
 
-The host must allow these inbound ports on the ZeroTier interface:
+The host must allow these inbound ports:
 
 | Port | Protocol | Purpose |
 | --- | --- | --- |
@@ -113,7 +124,8 @@ The exact firewall command depends on the distribution.
 2. Extract and start `Relay.Avalonia.exe` from the relay package.
 3. Open the **Host** tab.
 4. Click **Browse** and select the folder containing `ReVerse.Capture.exe`.
-5. Click **Detect** and verify the ZeroTier IPv4 address.
+5. Check **Address for players**. Click **Detect** to choose from the addresses
+   of this computer, or enter a public address or host name.
 6. Set **Players** to the intended group size, from 2 through 10.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
@@ -163,9 +175,10 @@ $env:Access__ApiKey="replace-with-a-long-random-key"
 
 Omit `Access__ApiKey` to run without a server API key.
 
-Change `match_master` to the intended group size from 2 through 10. If binding
-to the managed address fails, set `ASPNETCORE_URLS` to
-`http://0.0.0.0:6080`; keep `Signaling__PublicHost` set to the ZeroTier address.
+Change `match_master` to the intended group size from 2 through 10. For
+a public address or host name that does not belong to this computer itself, set
+`ASPNETCORE_URLS` to `http://0.0.0.0:6080` and only `Signaling__PublicHost` to
+that address.
 
 ## Start the backend on Linux or Steam Deck
 
@@ -175,7 +188,8 @@ to the managed address fails, set `ASPNETCORE_URLS` to
 2. Start `Relay.Avalonia` from the relay package.
 3. Open the **Host** tab, then click **Browse** and select
    the folder containing `ReVerse.Capture`.
-4. Click **Detect** and verify the ZeroTier IPv4 address.
+4. Check **Address for players**. Click **Detect** to choose from the addresses
+   of this computer, or enter a public address or host name.
 5. Set **Players** to the intended group size, from 2 through 10.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
@@ -200,17 +214,17 @@ The Linux backend package contains the `ReVerse.Capture` executable and
 Replace the example address, then start the backend:
 
 ```bash
-HOST_ZT_IP=10.205.138.26
+HOST_IP=10.205.138.26
 export Relay__Enabled=true
 export Steam__Mode=fallback
 export Matchmaking__ExperimentalSessionProtocol=true
 export Matchmaking__Rulesets__match_master=2
 export Matchmaking__IgnorePlayerAttributes=true
-export ASPNETCORE_URLS="http://${HOST_ZT_IP}:6080"
+export ASPNETCORE_URLS="http://${HOST_IP}:6080"
 export Signaling__Enabled=true
 export Signaling__PeerDiagnostics=true
 export Signaling__BindAddress=0.0.0.0
-export Signaling__PublicHost="${HOST_ZT_IP}"
+export Signaling__PublicHost="${HOST_IP}"
 export Signaling__Port=5070
 export Signaling__PublicPort=5070
 export Signaling__ExperimentalReplies=true
@@ -221,9 +235,9 @@ export Signaling__RegistrationFieldBIsPeerNumber=true
 ```
 
 Change `Matchmaking__Rulesets__match_master=2` to the desired size from 2
-through 10. If the backend cannot bind to the managed address, set
-`ASPNETCORE_URLS="http://0.0.0.0:6080"` and leave
-`Signaling__PublicHost` set to the ZeroTier address.
+through 10. For a public address or host name that does not belong to this
+computer itself, set `ASPNETCORE_URLS="http://0.0.0.0:6080"` and only
+`Signaling__PublicHost` to that address.
 
 Stop the backend with `Ctrl+C` in its terminal.
 
@@ -278,7 +292,7 @@ into the game's Steam launch options:
 ```
 
 This option is the same on every computer. Do not replace `127.0.0.1` with the
-host's ZeroTier address: the game must talk to its own local relay.
+host's address: the game must talk to its own local relay.
 
 Start the relay before opening the game. Have all players search at roughly
 the same time.
@@ -299,9 +313,9 @@ ping 10.205.138.26
 nc -vz 10.205.138.26 6080
 ```
 
-Replace the address with the host's actual ZeroTier address. A failed TCP
-check means the Player connection URL, backend process, ZeroTier authorization, binding,
-or host firewall needs attention. A successful TCP check does not replace the
+Replace the address with the host's actual address. A failed TCP check means the
+Player connection URL, backend process, VPN membership, port forwarding, or host
+firewall needs attention. A successful TCP check does not replace the
 UDP `5070` firewall rule required for signaling.
 
 ## Troubleshooting
@@ -314,15 +328,15 @@ backend ZIP if one of them is missing.
 Open **Advanced command** to inspect the generated settings before clicking
 **Start backend**.
 
-### ZeroTier address is not detected
+### The address for players is wrong or missing
 
-On Windows, click **Detect** after ZeroTier is connected. The adapter name must
-contain `ZeroTier`. You can enter the managed IPv4 address manually if the
-adapter has an unusual name.
+Connect the VPN or network first, then click **Detect**. When the computer has
+several addresses, a menu shows them with the name of their network adapter. Any
+other address can be typed in.
 
 ### A remote player cannot connect
 
-Confirm that the player is authorized in ZeroTier and is using the host's
+Confirm that the player is in the same VPN or network, if you use one, and is using the host's
 Player connection URL on TCP `6080`. Check the host firewall and verify that the backend
 terminal is still running. Do not use `localhost` or `127.0.0.1` as a remote
 player's backend address.

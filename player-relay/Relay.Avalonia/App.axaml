@@ -105,6 +105,17 @@
       <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
+    <Style Selector="MenuFlyoutPresenter">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="#100E0D" />
+      <Setter Property="BorderBrush" Value="#51483F" />
+      <Setter Property="MaxWidth" Value="460" />
+    </Style>
+    <Style Selector="MenuFlyoutPresenter MenuItem">
+      <Setter Property="FontFamily" Value="Consolas,DejaVu Sans Mono" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
     <Style Selector="ListBox.languages">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="0,4" />

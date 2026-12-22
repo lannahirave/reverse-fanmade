@@ -32,13 +32,14 @@ public sealed partial class MainWindow : Window
     private readonly ILocalizationService localization = new TranslationService();
     private RelaySettings settings = new();
     private RelayService? service;
-    private string? detectedZeroTierAddress;
+    private HostAddress? selectedAddress;
+    private string? automaticAddress;
     private Exception? currentError;
     private IReadOnlyList<PortOwner> portOwners = [];
-    private Exception? zeroTierError;
+    private Exception? addressError;
     private Exception? backendStatusError;
     private RelayStatus relayStatus = RelayStatus.Stopped;
-    private ZeroTierStatus zeroTierStatus;
+    private AddressStatus addressStatus;
     private BackendStatus backendStatus;
     private bool busy;
     private bool addressDetectionStarted;
@@ -130,8 +131,8 @@ public sealed partial class MainWindow : Window
         GuideButton.Content = text.GuideButton;
         ToolTip.SetTip(GuideButton, text.GuideTooltip);
         ToolTip.SetTip(BrowseBackendButton, text.BrowseBackendTooltip);
-        ZeroTierAddressLabelText.Text = text.ZeroTierAddressLabel;
-        ToolTip.SetTip(ZeroTierAddressHelp, text.ZeroTierAddressTooltip);
+        HostAddressLabelText.Text = text.HostAddressLabel;
+        ToolTip.SetTip(HostAddressHelp, text.HostAddressTooltip);
         DetectAddressButton.Content = text.DetectButton;
         ToolTip.SetTip(DetectAddressButton, text.DetectAddressTooltip);
         PlayersLabelText.Text = text.PlayersLabel;
@@ -159,7 +160,7 @@ public sealed partial class MainWindow : Window
         UdpLoggingDescriptionText.Text = text.UdpLoggingDescription;
 
         SetStatus(relayStatus);
-        RenderZeroTierStatus();
+        RenderAddressStatus();
         RenderBackendStatus();
         UpdateBackendFolderStatus(HostFolderEntry.Text?.Trim() ?? "");
 
@@ -212,7 +213,7 @@ public sealed partial class MainWindow : Window
         return (connection.Validate(), connection.ServerApiKey);
     }
 
-    private static string GetBackendEntryName() => ZeroTierHost.BackendEntryName;
+    private static string GetBackendEntryName() => BackendCommand.EntryName;
 
     private async void OnTabChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -223,7 +224,9 @@ public sealed partial class MainWindow : Window
         if (!HostTab.IsSelected || addressDetectionStarted)
             return;
         addressDetectionStarted = true;
-        await DetectZeroTierAddressAsync();
+        var addresses = await DetectAddressesAsync();
+        if (addresses.Count > 0 && string.IsNullOrWhiteSpace(HostAddressEntry.Text) && !backendHost.IsRunning)
+            SelectAddress(addresses[0]);
     }
 
     private void OnGuideClicked(object? sender, RoutedEventArgs e) => OpenLink(GuideUrl);
@@ -253,8 +256,9 @@ public sealed partial class MainWindow : Window
             UsernameEntry.Text = settings.Username;
             BackendEntry.Text = settings.BackendAddress;
             HostFolderEntry.Text = settings.BackendFolder;
+            HostAddressEntry.Text = settings.HostAddress;
             PlayersEntry.Value = Math.Clamp(settings.BackendPlayers, 2, 10);
-            FillWaitEntry.Value = Math.Clamp(settings.BackendFillWaitSeconds, 0, ZeroTierHost.MaxFillWaitSeconds);
+            FillWaitEntry.Value = Math.Clamp(settings.BackendFillWaitSeconds, 0, BackendCommand.MaxFillWaitSeconds);
         }
         catch (Exception exception)
         {
@@ -664,12 +668,12 @@ public sealed partial class MainWindow : Window
 
     private void OnHostConfigurationChanged(object? sender, TextChangedEventArgs e)
     {
-        if (ReferenceEquals(sender, ZeroTierAddressEntry) &&
-            !ZeroTierHost.IsDetectedAddress(ZeroTierAddressEntry.Text, detectedZeroTierAddress))
+        if (ReferenceEquals(sender, HostAddressEntry) &&
+            HostAddressEntry.Text?.Trim() != selectedAddress?.Address)
         {
-            zeroTierStatus = ZeroTierStatus.None;
-            zeroTierError = null;
-            RenderZeroTierStatus();
+            addressStatus = AddressStatus.None;
+            addressError = null;
+            RenderAddressStatus();
         }
         UpdateHostCommand();
         RenderDetailedLogs();
@@ -687,64 +691,78 @@ public sealed partial class MainWindow : Window
 
     private async void OnDetectAddress(object? sender, RoutedEventArgs e)
     {
-        await DetectZeroTierAddressAsync();
+        var addresses = await DetectAddressesAsync();
+        if (addresses.Count == 1)
+            SelectAddress(addresses[0]);
+        if (addresses.Count < 2)
+            return;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var address in addresses)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = $"{address.Address}   {DescribeAddress(address)}" } };
+            item.Click += (_, _) => SelectAddress(address);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(DetectAddressButton);
     }
 
-    private async Task DetectZeroTierAddressAsync()
+    private async Task<IReadOnlyList<HostAddress>> DetectAddressesAsync()
     {
         DetectAddressButton.IsEnabled = false;
-        detectedZeroTierAddress = null;
-        zeroTierError = null;
-        zeroTierStatus = ZeroTierStatus.Detecting;
-        RenderZeroTierStatus();
+        addressError = null;
+        addressStatus = AddressStatus.Detecting;
+        RenderAddressStatus();
         try
         {
-            var address = await ZeroTierHost.DetectAddressAsync();
-            if (address is null)
-                throw new DesktopException(DesktopErrorCode.NoZeroTierAddress);
-            detectedZeroTierAddress = address;
-            ZeroTierAddressEntry.Text = address;
-            zeroTierStatus = ZeroTierStatus.Detected;
-            RenderZeroTierStatus();
+            var addresses = await HostAddress.DetectAsync();
+            if (addresses.Count == 0)
+                throw new DesktopException(DesktopErrorCode.NoHostAddress);
+            selectedAddress = addresses.FirstOrDefault(address => address.Address == HostAddressEntry.Text?.Trim());
+            addressStatus = selectedAddress is null ? AddressStatus.None : AddressStatus.Selected;
+            automaticAddress = addresses[0].Address;
+            return addresses;
         }
         catch (Exception exception)
         {
-            detectedZeroTierAddress = null;
-            zeroTierError = exception;
-            zeroTierStatus = ZeroTierStatus.Error;
-            RenderZeroTierStatus();
+            addressError = exception;
+            addressStatus = AddressStatus.Error;
+            return [];
         }
         finally
         {
+            RenderAddressStatus();
             DetectAddressButton.IsEnabled = !backendHost.IsRunning;
-            UpdateHostCommand();
         }
     }
 
-    private void RenderZeroTierStatus()
+    private void SelectAddress(HostAddress address)
     {
-        switch (zeroTierStatus)
+        selectedAddress = address;
+        addressError = null;
+        addressStatus = AddressStatus.Selected;
+        HostAddressEntry.Text = address.Address;
+        RenderAddressStatus();
+        UpdateHostCommand();
+    }
+
+    private string DescribeAddress(HostAddress address) => address.Reach switch
+    {
+        AddressReach.Vpn => string.Format(CultureInfo.InvariantCulture, localization.Current.AddressVpnFormat, address.Adapter),
+        AddressReach.Internet => address.Adapter,
+        _ => string.Format(CultureInfo.InvariantCulture, localization.Current.AddressLanFormat, address.Adapter)
+    };
+
+    private void RenderAddressStatus()
+    {
+        (HostAddressStatusText.Text, HostAddressStatusText.Foreground) = addressStatus switch
         {
-            case ZeroTierStatus.Detecting:
-                ZeroTierStatusText.Text = localization.Current.DetectingZeroTierStatus;
-                ZeroTierStatusText.Foreground = WorkingBrush;
-                ZeroTierStatusText.IsVisible = true;
-                break;
-            case ZeroTierStatus.Detected:
-                ZeroTierStatusText.Text = localization.Current.ZeroTierDetectedStatus;
-                ZeroTierStatusText.Foreground = RunningBrush;
-                ZeroTierStatusText.IsVisible = true;
-                break;
-            case ZeroTierStatus.Error when zeroTierError is not null:
-                ZeroTierStatusText.Text = GetErrorText(zeroTierError);
-                ZeroTierStatusText.Foreground = ErrorBrush;
-                ZeroTierStatusText.IsVisible = true;
-                break;
-            default:
-                ZeroTierStatusText.Text = "";
-                ZeroTierStatusText.IsVisible = false;
-                break;
-        }
+            AddressStatus.Detecting => (localization.Current.DetectingAddressStatus, WorkingBrush),
+            AddressStatus.Selected when selectedAddress is not null =>
+                (DescribeAddress(selectedAddress), selectedAddress.Reach is AddressReach.Vpn or AddressReach.Internet ? RunningBrush : WorkingBrush),
+            AddressStatus.Error when addressError is not null => (GetErrorText(addressError), ErrorBrush),
+            _ => ("", StoppedBrush)
+        };
+        HostAddressStatusText.IsVisible = HostAddressStatusText.Text.Length > 0;
     }
 
     private async void OnBrowseBackendFolder(object? sender, RoutedEventArgs e)
@@ -772,7 +790,7 @@ public sealed partial class MainWindow : Window
     private void UpdateHostCommand()
     {
         var folder = HostFolderEntry.Text?.Trim() ?? "";
-        var address = ZeroTierAddressEntry.Text?.Trim() ?? "";
+        var address = HostAddressEntry.Text?.Trim() ?? "";
         UpdateBackendFolderStatus(folder);
         try
         {
@@ -786,11 +804,11 @@ public sealed partial class MainWindow : Window
             }
             var players = decimal.ToInt32(PlayersEntry.Value ?? 2);
             var fillWait = decimal.ToInt32(FillWaitEntry.Value ?? 0);
-            BackendCommandEntry.Text = ZeroTierHost.BuildCommand(folder, address, players, settings.BackendUdpLoggingAllowed, fillWait,
+            BackendCommandEntry.Text = BackendCommand.Build(folder, address, players, settings.BackendUdpLoggingAllowed, fillWait,
                 HostApiKeyEntry.Text ?? "");
-            if (backendStatusError is DesktopException { Code: DesktopErrorCode.InvalidServerApiKey })
+            if (backendStatusError is DesktopException { Code: DesktopErrorCode.InvalidServerApiKey or DesktopErrorCode.InvalidHostAddress })
                 SetBackendStatus(BackendStatus.Stopped);
-            PlayerBackendUrlEntry.Text = ZeroTierHost.BuildBackendUrl(address);
+            PlayerBackendUrlEntry.Text = HostAddress.PlayerUrl(address);
             CopyBackendUrlButton.IsEnabled = true;
             UpdateStartBackendAvailability();
         }
@@ -816,7 +834,7 @@ public sealed partial class MainWindow : Window
         var missing = true;
         try
         {
-            missing = !File.Exists(ZeroTierHost.GetBackendEntryPath(folder));
+            missing = !File.Exists(BackendCommand.GetEntryPath(folder));
         }
         catch (Exception) when (folder.Length > 0)
         {
@@ -845,7 +863,7 @@ public sealed partial class MainWindow : Window
 
     private void OnGenerateApiKey(object? sender, RoutedEventArgs e)
     {
-        HostApiKeyEntry.Text = ZeroTierHost.GenerateApiKey();
+        HostApiKeyEntry.Text = BackendCommand.GenerateApiKey();
     }
 
     private async void OnCopyApiKeyClicked(object? sender, RoutedEventArgs e)
@@ -871,7 +889,9 @@ public sealed partial class MainWindow : Window
             var backendUrl = PlayerBackendUrlEntry.Text?.Trim() ?? "";
             if (string.IsNullOrWhiteSpace(backendUrl))
                 throw new DesktopException(DesktopErrorCode.BackendUrlRequired);
+            var address = HostAddressEntry.Text?.Trim() ?? "";
             settings.BackendFolder = folder;
+            settings.HostAddress = address == automaticAddress ? "" : address;
             settings.BackendAddress = backendUrl;
             settings.BackendPlayers = decimal.ToInt32(PlayersEntry.Value ?? 2);
             settings.BackendFillWaitSeconds = decimal.ToInt32(FillWaitEntry.Value ?? 0);
@@ -879,7 +899,7 @@ public sealed partial class MainWindow : Window
             SetDetailedLogsMarker(settings.DetailedLogsEnabled);
             backendHost.Start(folder, command);
             BackendEntry.Text = backendUrl;
-            ServerApiKeyEntry.Text = ZeroTierHost.ValidateApiKey(HostApiKeyEntry.Text);
+            ServerApiKeyEntry.Text = BackendCommand.ValidateApiKey(HostApiKeyEntry.Text);
             SetBackendStatus(BackendStatus.Running);
         }
         catch (Exception exception)
@@ -944,7 +964,7 @@ public sealed partial class MainWindow : Window
     {
         HostFolderEntry.IsEnabled = !running;
         BrowseBackendButton.IsEnabled = !running;
-        ZeroTierAddressEntry.IsEnabled = !running;
+        HostAddressEntry.IsEnabled = !running;
         PlayersEntry.IsEnabled = !running;
         FillWaitEntry.IsEnabled = !running;
         HostApiKeyEntry.IsEnabled = !running;
@@ -965,7 +985,7 @@ public sealed partial class MainWindow : Window
         var folder = HostFolderEntry.Text?.Trim().Trim('"') ?? "";
         StartBackendButton.IsEnabled = !backendHost.IsRunning &&
                                        !string.IsNullOrWhiteSpace(BackendCommandEntry.Text) &&
-                                       File.Exists(ZeroTierHost.GetBackendEntryPath(folder));
+                                       File.Exists(BackendCommand.GetEntryPath(folder));
     }
 
     private void StopForShutdown()
@@ -985,11 +1005,11 @@ public sealed partial class MainWindow : Window
         }).GetAwaiter().GetResult();
     }
 
-    private enum ZeroTierStatus
+    private enum AddressStatus
     {
         None,
         Detecting,
-        Detected,
+        Selected,
         Error
     }
 

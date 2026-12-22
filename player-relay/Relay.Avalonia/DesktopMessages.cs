@@ -3,12 +3,10 @@ namespace ReVerse.Relay.Desktop;
 public enum DesktopErrorCode
 {
     DetectionTimedOut,
-    IpconfigCouldNotStart,
-    IpconfigFailed,
-    NoZeroTierAddress,
+    NoHostAddress,
     InvalidPlayerCount,
     InvalidFillWait,
-    InvalidZeroTierAddress,
+    InvalidHostAddress,
     BackendFolderDoesNotExist,
     BackendExecutableMissing,
     BackendCommandRequired,

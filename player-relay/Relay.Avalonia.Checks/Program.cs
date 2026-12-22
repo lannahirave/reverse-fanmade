@@ -22,34 +22,36 @@ static void Check(bool condition, string name)
     Console.WriteLine("PASS " + name);
 }
 
-const string sample = """
-Windows IP Configuration
-
-Ethernet adapter Ethernet:
-
-   IPv4 Address. . . . . . . . . . . : 192.168.1.20
-
-Ethernet adapter ZeroTier One [154a350c8623f717]:
-
-   Link-local IPv6 Address . . . . . : fe80::6728:2a3c:b3e3:57ae%68
-   IPv4 Address. . . . . . . . . . . : 10.205.138.26
-   Subnet Mask . . . . . . . . . . . : 255.255.255.0
-
-Ethernet adapter Another Adapter:
-
-   IPv4 Address. . . . . . . . . . . : 172.26.112.1
-""";
-
-Check(ZeroTierHost.ParseAddress(sample) == "10.205.138.26", "ZeroTier IPv4 parsed from ipconfig");
-Check(ZeroTierHost.ParseAddress(sample.Replace("ZeroTier", "Overlay")) is null, "non-ZeroTier adapter ignored");
-Check(ZeroTierHost.BuildBackendUrl("10.205.138.26") == "http://10.205.138.26:6080", "player backend URL generated");
-Check(ZeroTierHost.IsDetectedAddress("10.205.138.26", "10.205.138.26"), "detected address status survives its text event");
-Check(!ZeroTierHost.IsDetectedAddress("", "10.205.138.26"), "manual address clearing hides detected status");
+Check(HostAddress.PlayerUrl("10.205.138.26") == "http://10.205.138.26:6080", "player backend URL generated");
+Check(HostAddress.PlayerUrl(" play.example.org ") == "http://play.example.org:6080", "a host name is accepted");
+foreach (var bad in new[] { null, "", "localhost", "127.0.0.1", "0.0.0.0", "169.254.10.1", "255.255.255.255", "10.0.0", "1234", "http://10.0.0.1", "10.0.0.1:6080", "10.0.0.1 & calc", "a\"b", "a%PATH%", "$(id)" })
+{
+    try
+    {
+        HostAddress.Validate(bad);
+        Check(false, $"unusable host address refused: {bad ?? "null"}");
+    }
+    catch (DesktopException exception) when (exception.Code == DesktopErrorCode.InvalidHostAddress)
+    {
+        Check(true, $"unusable host address refused: {bad ?? "null"}");
+    }
+}
+foreach (var (address, adapter, gateway, reach) in new[]
+         {
+             ("10.205.138.26", "ZeroTier One [154a350c8623f717]", false, AddressReach.Vpn), ("100.101.102.103", "Tailscale", false, AddressReach.Vpn),
+             ("192.168.1.20", "Ethernet", true, AddressReach.LocalNetwork), ("172.31.4.5", "Wi-Fi", true, AddressReach.LocalNetwork),
+             ("172.26.112.1", "vEthernet (WSL)", false, AddressReach.ThisComputer), ("203.0.113.5", "Ethernet", true, AddressReach.Internet)
+         })
+    Check(HostAddress.ReachOf(address, adapter, "", gateway) == reach, $"{address} on {adapter} is {reach}");
+var addresses = await HostAddress.DetectAsync();
+Check(addresses.Select(address => address.Reach).SequenceEqual(addresses.Select(address => address.Reach).Order()), $"addresses of this computer are listed, VPN first: {addresses.Count}");
+Check(addresses.All(address => HostAddress.ListenUrl(address.Address) == HostAddress.PlayerUrl(address.Address)), "the backend listens on the chosen address of this computer");
+Check(HostAddress.ListenUrl("203.0.113.5") == "http://0.0.0.0:6080" && HostAddress.ListenUrl("play.example.org") == "http://0.0.0.0:6080", "the backend listens on every address when players use one of a router");
 
 var folder = Path.Combine(Path.GetTempPath(), "Backend Folder");
-var command = ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4);
+var command = BackendCommand.Build(folder, "10.205.138.26", 4);
 Check(command.Contains("UdpLogging__Enabled=false", StringComparison.Ordinal), "default launch explicitly disables UDP logging");
-Check(ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4, true).Contains("UdpLogging__Enabled=true", StringComparison.Ordinal), "allowed UDP logging reaches backend launch command");
+Check(BackendCommand.Build(folder, "10.205.138.26", 4, true).Contains("UdpLogging__Enabled=true", StringComparison.Ordinal), "allowed UDP logging reaches backend launch command");
 Check(!JsonSerializer.Deserialize("{}", RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "existing settings do not imply UDP logging permission");
 var saved = JsonSerializer.Serialize(new RelaySettings { BackendUdpLoggingAllowed = true }, RelaySettingsJsonContext.Default.RelaySettings);
 Check(JsonSerializer.Deserialize(saved, RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "UDP logging permission survives settings serialization");
@@ -125,7 +127,7 @@ else if (OperatingSystem.IsLinux())
 
 try
 {
-    ZeroTierHost.BuildCommand(folder, "10.205.138.26", 1);
+    BackendCommand.Build(folder, "10.205.138.26", 1);
     Check(false, "match size lower bound enforced");
 }
 catch (ArgumentOutOfRangeException)
@@ -135,7 +137,7 @@ catch (ArgumentOutOfRangeException)
 
 try
 {
-    ZeroTierHost.BuildCommand(folder, "10.205.138.26", 11);
+    BackendCommand.Build(folder, "10.205.138.26", 11);
     Check(false, "match size upper bound enforced");
 }
 catch (ArgumentOutOfRangeException)
@@ -144,14 +146,14 @@ catch (ArgumentOutOfRangeException)
 }
 
 Check(command.Contains("Matchmaking__PartialMatchWaitSeconds=0", StringComparison.Ordinal), "default launch keeps exact match size");
-Check(ZeroTierHost.BuildCommand(folder, "10.205.138.26", 6, false, 15).Contains("Matchmaking__PartialMatchWaitSeconds=15", StringComparison.Ordinal), "fill wait reaches backend launch command");
+Check(BackendCommand.Build(folder, "10.205.138.26", 6, false, 15).Contains("Matchmaking__PartialMatchWaitSeconds=15", StringComparison.Ordinal), "fill wait reaches backend launch command");
 Check(JsonSerializer.Deserialize("{}", RelaySettingsJsonContext.Default.RelaySettings)!.BackendFillWaitSeconds == 15, "fill wait defaults to 15 seconds");
 Check(JsonSerializer.Deserialize(JsonSerializer.Serialize(new RelaySettings { BackendFillWaitSeconds = 0 }, RelaySettingsJsonContext.Default.RelaySettings), RelaySettingsJsonContext.Default.RelaySettings)!.BackendFillWaitSeconds == 0, "fill wait survives settings serialization");
-foreach (var wait in new[] { -1, ZeroTierHost.MaxFillWaitSeconds + 1 })
+foreach (var wait in new[] { -1, BackendCommand.MaxFillWaitSeconds + 1 })
 {
     try
     {
-        ZeroTierHost.BuildCommand(folder, "10.205.138.26", 6, false, wait);
+        BackendCommand.Build(folder, "10.205.138.26", 6, false, wait);
         Check(false, "fill wait bounds enforced: " + wait);
     }
     catch (ArgumentOutOfRangeException)
@@ -160,10 +162,12 @@ foreach (var wait in new[] { -1, ZeroTierHost.MaxFillWaitSeconds + 1 })
     }
 }
 
+Check(BackendCommand.Build(folder, "203.0.113.5", 4) is var remote && remote.Contains("Signaling__PublicHost=203.0.113.5", StringComparison.Ordinal)
+    && remote.Contains("ASPNETCORE_URLS=http://0.0.0.0:6080", StringComparison.Ordinal), "a public address is announced to players and not bound");
 Check(!command.Contains("Access__ApiKey", StringComparison.Ordinal), "default launch sets no server API key");
-var generatedKey = ZeroTierHost.GenerateApiKey();
-Check(generatedKey.Length == 32 && generatedKey.All(Uri.IsHexDigit) && generatedKey != ZeroTierHost.GenerateApiKey(), "generated server API keys are random 32-character keys");
-var keyed = ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4, false, 0, "  " + generatedKey + "  ");
+var generatedKey = BackendCommand.GenerateApiKey();
+Check(generatedKey.Length == 32 && generatedKey.All(Uri.IsHexDigit) && generatedKey != BackendCommand.GenerateApiKey(), "generated server API keys are random 32-character keys");
+var keyed = BackendCommand.Build(folder, "10.205.138.26", 4, false, 0, "  " + generatedKey + "  ");
 Check(OperatingSystem.IsWindows()
         ? keyed.Contains($"set \"Access__ApiKey={generatedKey}\"", StringComparison.Ordinal)
         : keyed.Contains($" Access__ApiKey={generatedKey} ", StringComparison.Ordinal),
@@ -172,7 +176,7 @@ foreach (var badKey in new[] { "short", new string('a', 129), "0123456789abcdef\
 {
     try
     {
-        ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4, false, 0, badKey);
+        BackendCommand.Build(folder, "10.205.138.26", 4, false, 0, badKey);
         Check(false, "unsafe or invalid server API key refused: " + badKey.Length);
     }
     catch (DesktopException exception) when (exception.Code == DesktopErrorCode.InvalidServerApiKey)
@@ -213,5 +217,3 @@ if (OperatingSystem.IsWindows())
     }
 }
 
-if (args.Contains("--live", StringComparer.OrdinalIgnoreCase))
-    Check(await ZeroTierHost.DetectAddressAsync() is not null, "live ZeroTier address detected");

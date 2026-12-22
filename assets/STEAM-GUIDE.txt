@@ -21,21 +21,20 @@ HOW IT WORKS
 
 One player hosts the community backend. Every player, including the host, runs
 one local relay. The game connects to its local relay at 127.0.0.1:5080. Each
-relay connects to the host through the private ZeroTier network.
+relay connects to the host over a VPN, a home network or the internet.
 
 HOST SETUP
 
-1. Install ZeroTier, create or join a private network, and authorize every
-   player in the ZeroTier controller.
-2. On the host firewall, allow TCP port 6080 and UDP port 5070 on the ZeroTier
-   interface.
+1. Make sure that every player can reach your computer, for example with a VPN
+   such as ZeroTier or Tailscale that everyone joins.
+2. On the host firewall, allow TCP port 6080 and UDP port 5070.
 3. Extract both the backend and relay packages.
 4. Start Relay.Avalonia.exe on Windows or Relay.Avalonia on Linux/Steam Deck.
-5. Click HOST BACKEND in the upper-right corner to expand the relay window.
+5. Open the HOST tab.
 6. Click BROWSE and choose the extracted backend folder. It must contain
    ReVerse.Capture.exe on Windows or ReVerse.Capture on Linux.
-7. Click DETECT and verify that the displayed address is the host's managed
-   ZeroTier IPv4 address. It normally looks like 10.x.x.x.
+7. Check ADDRESS FOR PLAYERS. Click DETECT to choose from the addresses of this
+   computer, or enter a public address or host name.
 8. Set PLAYERS to the exact number of people joining, from 2 through 10.
 9. Click START BACKEND. Keep the backend window open while playing.
 
@@ -52,8 +51,8 @@ Use STOP BACKEND when the session is finished.
 
 PLAYER SETUP
 
-1. Install ZeroTier and join the network ID supplied by the host.
-2. Wait until the host authorizes your ZeroTier member.
+1. If the host uses a VPN, install it and join the host's network.
+2. Wait until the host lets you in.
 3. Extract and start the relay package for your system.
 4. Enter the username you want to use.
 5. Enter the PLAYER CONNECTION URL supplied by the host into BACKEND SERVER.
@@ -66,7 +65,7 @@ The status below START RELAY changes from Signing in to Running - waiting for
 game. After the game connects, it changes to Running - connected to backend.
 
 Do not enter 127.0.0.1 or localhost into BACKEND SERVER. Remote players must
-use the host's ZeroTier address on port 6080.
+use the host's address on port 6080.
 
 STEAM LAUNCH OPTION
 
@@ -77,7 +76,7 @@ value into Launch Options:
 
 You can copy it from STEAM LAUNCH OPTION in the relay app. This address is
 intentionally local: each game talks to the relay on the same computer. Do not
-replace 127.0.0.1 with the host's ZeroTier address.
+replace 127.0.0.1 with the host's address.
 
 PLAYING
 
@@ -94,7 +93,7 @@ TROUBLESHOOTING
 
 If a player cannot connect, confirm that:
 
-- The player is authorized in the host's ZeroTier network.
+- The player is in the host's VPN, if the group uses one.
 - The backend is still running on the host.
 - Every player uses the same PLAYER CONNECTION URL.
 - Every game uses /Rebe/HjmUriStr:http://127.0.0.1:5080.
