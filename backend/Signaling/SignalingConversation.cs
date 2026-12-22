@@ -16,6 +16,8 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
     private bool reportedUnknown;
     private bool negativeControlSent;
 
+    public bool HasLeft { get; private set; }
+
     public IReadOnlyList<WireContent> Control(WireContent content)
     {
         if (negativeControlSent) throw new WireFormatException("Client continued after a deliberately invalid startup reply.");
@@ -110,13 +112,20 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
                     readiness.WriteByte(2);
                 }
                 foreach (var entry in current.Peers)
-                    if (!directory.Queue(peer.Session, entry.Account, new(3, 7, 0x10, readiness.ToArray()), connection))
+                    if (directory.Deliver(peer.Session, entry.Account, new(3, 7, 0x10, readiness.ToArray()), connection) == DeliveryResult.Unavailable)
                         throw new WireFormatException("Peer readiness delivery unavailable.");
                 stage("all_members_registered_readiness_sent_NOT_gameplay_verified");
             }
             return;
         }
         if (!registered) throw new WireFormatException("Payload before registration.");
+        if (family == 1 && operation == 2 && qualifier == 1)
+        {
+            new WireReader(body, ushort.MaxValue).RequireEnd();
+            HasLeft = true;
+            stage("member_left");
+            return;
+        }
         if (family == 4 && operation == 1 && qualifier == 0x10)
         {
             Forward(body, forwardingId, arrivedAt);
@@ -154,7 +163,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         var input = new WireReader(body, ushort.MaxValue);
         var count = input.ReadUInt16();
         audit = audit with { DestinationCount = count };
-        if (count is 0 || count > current.Peers.Count) throw new WireFormatException("Invalid destination count.");
+        if (count is 0 or > 10) throw new WireFormatException("Invalid destination count.");
         var destinations = new HashSet<ushort>();
         for (var i = 0; i < count; i++)
             if (!destinations.Add(input.ReadUInt16())) throw new WireFormatException("Duplicate destination.");
@@ -189,7 +198,9 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         if (stale.Any(number => !directory.IsRetired(peer.Session, connection, number)))
             throw new WireFormatException("Destination outside authenticated session.");
         var targets = destinations.Select(number => current.Peers.SingleOrDefault(p => p.Number == number))
-            .Where(target => target is not null).Cast<SignalingPeerInfo>().ToArray();
+            .Where(target => target is not null).Cast<SignalingPeerInfo>()
+            .Where(target => target.Nonce == destinationNonce || !directory.IsRetired(peer.Session, connection, target.Number, destinationNonce))
+            .ToArray();
         if (targets.Length == 0)
         {
             audit = audit with { Outcome = "stale_topology_dropped" };
@@ -204,7 +215,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         Text(output, peer.Session);
         output.WriteUInt16(current.Number);
         output.WriteBytes16(block.Span);
-        var dropped = 0;
+        int dropped = 0, left = 0;
         foreach (var target in targets)
         {
             var result = directory.Deliver(peer.Session, target.Account,
@@ -216,13 +227,15 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
                     {
                         DeliveryResult.Queued => "recipient_queue_accepted",
                         DeliveryResult.Dropped => "recipient_queue_full",
+                        DeliveryResult.RecipientLeft => "recipient_left",
                         _ => "recipient_disconnected"
                     } }, block, "peer");
             if (result == DeliveryResult.Unavailable) throw new WireFormatException("Destination disconnected.");
             if (result == DeliveryResult.Dropped) dropped++;
+            if (result == DeliveryResult.RecipientLeft) left++;
         }
-        audit = audit with { Outcome = dropped == 0 ? "queued" : "recipient_queue_full_dropped" };
-        if (dropped < targets.Length) stage("peer_payload_forwarded");
+        audit = audit with { Outcome = dropped > 0 ? "recipient_queue_full_dropped" : left > 0 ? "recipient_left_dropped" : "queued" };
+        if (dropped + left < targets.Length) stage("peer_payload_forwarded");
     }
 
     private static void Text(WireWriter writer, string text) => writer.WriteBytes16(Encoding.ASCII.GetBytes(text));

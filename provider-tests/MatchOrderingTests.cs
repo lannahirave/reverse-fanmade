@@ -74,7 +74,7 @@ internal static class MatchOrderingTests
         }
     }
 
-    private static Task Connect(NotificationHub hub, MatchmakingCoordinator coordinator, TestSocket socket, string account)
+    internal static Task Connect(NotificationHub hub, MatchmakingCoordinator coordinator, TestSocket socket, string account)
     {
         var context = new DefaultHttpContext();
         context.Features.Set<IHttpWebSocketFeature>(socket);
@@ -111,7 +111,7 @@ internal static class MatchOrderingTests
         }
     }
 
-    private sealed class TestSocket : WebSocket, IHttpWebSocketFeature
+    internal sealed class TestSocket : WebSocket, IHttpWebSocketFeature
     {
         private readonly Channel<string> sent = Channel.CreateUnbounded<string>();
         private readonly List<string> messages = [];

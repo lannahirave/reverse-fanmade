@@ -38,6 +38,21 @@ public sealed class MatchmakingCoordinator(
         catch (SemaphoreFullException) { }
     }
 
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        signaling.MemberLost = MemberLost;
+        return base.StartAsync(cancellationToken);
+    }
+
+    private void MemberLost(string sessionId, string account, string reason)
+    {
+        lock (gate)
+        {
+            if (registry.Sessions.TryGetValue(sessionId, out var session) && signaling.IsActive(sessionId))
+                LeaveSession(session, account, endReason: reason);
+        }
+    }
+
     private void Trace(string type, object data, int variableBytes = 0) => detailed?.Write(type, data, variableBytes);
 
     private void Observe(LatencyWindow window, long started)
@@ -82,7 +97,7 @@ public sealed class MatchmakingCoordinator(
             if (existing?.SessionId is { } priorId && registry.Sessions.TryGetValue(priorId, out var prior)
                 && prior.Players.ContainsKey(account))
             {
-                EndSession(prior, "member_searched_again");
+                LeaveSession(prior, account, endReason: "member_searched_again");
                 existing = null;
             }
             if (existing is not null)
@@ -114,7 +129,7 @@ public sealed class MatchmakingCoordinator(
             if (!tickets.TryGetValue(id, out var ticket) || ticket.Owner != account) throw Error(404, "Ticket not found.");
             if (ticket.State is "canceled" or "expired" or "failed") return new();
             if (ticket.SessionId is { } sessionId && registry.Sessions.TryGetValue(sessionId, out var session))
-                EndSession(session, "ticket_canceled");
+                LeaveSession(session, account, endReason: "ticket_canceled");
             if (ticket.State == "queued")
             {
                 TicketEnded(ticket, "canceled");
@@ -446,22 +461,57 @@ public sealed class MatchmakingCoordinator(
             joined = session.Players.Count, reserved = session.Reserved.Count, capacity = session.Capacity, signalingAllocated = session.ProviderAllocated });
         registry.Sessions.Remove(session.Id);
         signaling.Remove(session.Id);
-        foreach (var ticket in tickets.Values.Where(t => t.SessionId == session.Id && t.State == "offered"))
-        {
-            TicketEnded(ticket, reason);
-            ticket.State = "failed";
-            ticket.Sequence++;
-            hub.Publish([ticket.Owner], "matchmaking:offers:failed", new()
-            {
-                ["offers"] = new JsonArray(new JsonObject { ["matchmakingOfferSequenceNo"] = 2, ["offerId"] = ticket.OfferId })
-            });
-            TicketEvent(ticket, "failed");
-        }
+        foreach (var ticket in tickets.Values.Where(t => t.SessionId == session.Id && t.State == "offered")) FailTicket(ticket, reason);
         Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id).Information("Game session closed.");
+    }
+
+    private void FailTicket(Ticket ticket, string reason)
+    {
+        TicketEnded(ticket, reason);
+        ticket.State = "failed";
+        ticket.Sequence++;
+        hub.Publish([ticket.Owner], "matchmaking:offers:failed", new()
+        {
+            ["offers"] = new JsonArray(new JsonObject { ["matchmakingOfferSequenceNo"] = 2, ["offerId"] = ticket.OfferId })
+        });
+        TicketEvent(ticket, "failed");
+    }
+
+    private bool LeaveRunningSession(GameSessionRegistry.Session session, string account, string reason, string endReason)
+    {
+        if (!session.ProviderAllocated || !signaling.IsActive(session.Id) || !session.Players.ContainsKey(account)) return false;
+        var representative = session.Representative != account ? session.Representative : session.Players
+            .Where(p => p.Key != account)
+            .OrderBy(p => p.Value["joinTimestamp"]!.GetValue<long>()).ThenBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => p.Key).FirstOrDefault();
+        if (representative is null) return false;
+        var recipients = session.Reserved.ToArray();
+        if (representative != session.Representative)
+        {
+            session.Representative = representative;
+            session.Sequence++;
+            Trace("representativeChanged", new { sessionId = session.Id, previous = account, account = representative });
+            SessionEvent(session, "representative:updated", new()
+            {
+                ["representative"] = new JsonObject { ["accountId"] = representative, ["platform"] = "steam" }
+            }, recipients);
+        }
+        if (!signaling.Leave(session.Id, account, representative)) return false;
+        session.Players.Remove(account, out var player);
+        session.Reserved.Remove(account);
+        session.Sequence++;
+        Trace("playerLeft", new { sessionId = session.Id, account, reason = endReason, removal = reason,
+            joined = session.Players.Count, capacity = session.Capacity });
+        SessionEvent(session, "member:players:deleted", GameJoinProtocol.DeletedEvent(player!, reason), recipients);
+        foreach (var ticket in tickets.Values.Where(t => t.SessionId == session.Id && t.Owner == account && t.State == "offered")) FailTicket(ticket, endReason);
+        Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id)
+            .Information("Player left the game. {PlayerCount} players remain.", session.Players.Count);
+        return true;
     }
 
     private void LeaveSession(GameSessionRegistry.Session session, string account, string reason = "", string endReason = "member_left")
     {
+        if (LeaveRunningSession(session, account, reason, endReason)) return;
         if (string.IsNullOrEmpty(session.Keyword) || session.Representative == account)
         {
             EndSession(session, endReason);

@@ -217,7 +217,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         {
             var backlog = false;
             Audit("dtls_authenticated", connection, peer.Session, peer.Account, new { peer.Number });
-            while (!stopping.IsCancellationRequested && directory.IsAttached(peer.Session, peer.Account, connection))
+            while (!stopping.IsCancellationRequested && !conversation.HasLeft && directory.IsAttached(peer.Session, peer.Account, connection))
             {
                 int length = transport.ReceivePending(buffer, 0, buffer.Length);
                 if (length < 0 && info.WaitForActivity(backlog ? 0 : 100))
@@ -277,6 +277,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                                 completingPacketSequence = result.Packet.Sequence }, application.Body,
                             application.Family == 1 ? "registration" : "bytes");
                         conversation.Application(application.Family, application.Operation, application.Qualifier, application.Body, forwardingId, arrived);
+                        if (conversation.HasLeft) break;
                     }
                     if (active) timing.Processing.AddSince(processing);
                 }
@@ -310,6 +311,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     lastSummary = Stopwatch.GetTimestamp();
                 }
             }
+            if (conversation.HasLeft) closeReason = "left";
         }
         catch (WireFormatException exception)
         {
@@ -332,7 +334,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         }
         finally
         {
-            directory.Detach(peer.Session, peer.Account, connection);
+            directory.Disconnect(peer.Session, peer.Account, connection, conversation.HasLeft ? "member_left" : "connection_lost");
             detailed.Write("signalingTiming", timing.Report(connection, peer, LatencyWindow.ElapsedMs(lastSummary), received, sent, forwarded, final: true));
             detailed.Write("signalingClosed", new { connection, session = peer.Session, account = peer.Account,
                 reason = stopping.IsCancellationRequested ? "server_stopping" : closeReason, connectedMs = LatencyWindow.ElapsedMs(authenticated),

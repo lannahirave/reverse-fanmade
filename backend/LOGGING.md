@@ -21,7 +21,7 @@ Backend, one record per event. `sessionId` in matchmaking records equals `sessio
 | `ticketSubmitted`, `ticketEnded` | A search starting, and why it ended without a running match |
 | `ticketsWaiting` | Why searches are not matched yet; written when the situation changes |
 | `matchFormed` | Waiting time per player, and the delay after the last needed player arrived (`sinceLastTicketMs`) |
-| `privateSessionCreated`, `playerJoined`, `playerLeft`, `sessionEnded` | Lobby history with reasons |
+| `privateSessionCreated`, `playerJoined`, `playerLeft`, `representativeChanged`, `sessionEnded` | Lobby history with reasons |
 | `signalingRequested`, `signalingAllocated`, `signalingBlocked` | Connection setup for the session |
 | `signalingConnected`, `signalingMilestone`, `signalingClosed` | Each player's handshake time, setup steps, and close reason |
 | `signalingTransport` | Handshake problems, rejected or dropped datagrams |
@@ -38,6 +38,8 @@ Backend, time spent:
 | `serverTiming` | Every 5 seconds: CPU, garbage collection pauses, thread pool delay, and the detailed log's own queue |
 
 `signalingTiming` splits the time a player packet spends in the backend. `receive` and `processing` belong to packets the player sent. `deliveryQueue`, `send` and `forwardTotal` belong to packets delivered to the player; `forwardTotal` runs from arrival at the backend until sent to this player. `roundTrip` is available only for acknowledged packets, which occur mainly during connection setup. `maxPendingDeliveries` is the longest the player's queue has been; the limit is 128. When it is full, further game packets for that player are dropped and counted in `droppedDeliveries`, and the session continues.
+
+Once a match is running, a player who leaves or loses the connection is removed and the others continue. `playerLeft` gives the reason: `member_left`, `connection_lost` or `member_disconnected`. A normal departure closes with the `signalingClosed` reason `left`. If the host leaves, `representativeChanged` names the new one. Leaving before the match is running still ends a public match.
 
 Relay:
 

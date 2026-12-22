@@ -217,5 +217,8 @@ public sealed class RelayAccounts
     }
 
     private static byte[] HashToken(string token) => SHA256.HashData(Encoding.ASCII.GetBytes(token));
-    public sealed record LoginResult(string AccountId, string Username, string SessionToken, long ExpiresAt, bool Created);
+    public sealed record LoginResult(string AccountId, string Username, string SessionToken, long ExpiresAt, bool Created)
+    {
+        public bool ImmediateRejoin => true;
+    }
 }

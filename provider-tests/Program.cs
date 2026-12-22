@@ -12,6 +12,7 @@ internal static class Program
             Console.WriteLine("PASS access gate");
             return 0;
         }
+        if (args is ["--leave-tests"]) { LeaveTests.Directory(); await LeaveTests.Run(); Console.WriteLine("PASS players leaving a running match"); return 0; }
         if (args is ["--http-probe"]) return await NetworkTests.HttpProbe();
         if (args is ["--emote-tests"])
         {
@@ -36,6 +37,8 @@ internal static class Program
             ("active membership refresh preserves remaining routes and drops stale routes", DirectoryTests.MembershipRefresh),
             ("single-member reduction preserves the remaining signaling association", DirectoryTests.MembershipReductionToSingle),
             ("bounded reliable queue fails closed", DirectoryTests.QueueBounds),
+            ("a leaving player is announced and never ends the remaining session", LeaveTests.Directory),
+            ("a number is used again as late as possible, and late packets for its former owner are dropped", LeaveTests.NumberReuse),
             ("membership expansion preserves active peers and credentials", DirectoryTests.MembershipExpansion),
             ("startup gates and observing mode", ConversationTests.Startup),
             ("explicit negative controls emit zero without opening startup gates", ConversationTests.NegativeControls),
@@ -82,11 +85,13 @@ internal static class Program
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider recipient overflow: {error}"); }
         try { await MatchOrderingTests.Run(); Console.WriteLine("PASS matches are offered only after the ticket response ends"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL match ordering: {error}"); }
+        try { await LeaveTests.Run(); Console.WriteLine("PASS a running match continues when a player leaves, disconnects or goes silent"); }
+        catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL players leaving a running match: {error}"); }
         try { await NetworkTests.Lifecycle(); Console.WriteLine("PASS real provider disabled/bind-failure/start-stop lifecycle"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider lifecycle: {error}"); }
         try { await NetworkTests.NegativeControls(); Console.WriteLine("PASS real DTLS negative controls send zero without gate 5 or readiness"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real negative controls: {error}"); }
-        Console.WriteLine($"Provider contracts: {tests.Length + 10 - failures} passed, {failures} failed.");
+        Console.WriteLine($"Provider contracts: {tests.Length + 11 - failures} passed, {failures} failed.");
         return failures == 0 ? 0 : 1;
     }
 }

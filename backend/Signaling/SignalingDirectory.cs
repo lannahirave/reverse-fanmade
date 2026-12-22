@@ -18,7 +18,7 @@ public sealed record SignalingDelivery(byte Family, byte Operation, byte Qualifi
 }
 
 
-public enum DeliveryResult { Queued, Dropped, Unavailable }
+public enum DeliveryResult { Queued, Dropped, RecipientLeft, Unavailable }
 
 public sealed class SignalingDirectory(SignalingOptions options)
 {
@@ -27,16 +27,24 @@ public sealed class SignalingDirectory(SignalingOptions options)
     private readonly Dictionary<string, Peer> identities = new(StringComparer.Ordinal);
     private bool listening;
 
+    public Action<string, string, string>? MemberLost { get; set; }
+
     private sealed class Allocation(string session, string representative, DateTimeOffset deadline)
     {
         public string Session { get; } = session;
-        public string Representative { get; } = representative;
+        public string Representative { get; set; } = representative;
         public DateTimeOffset Deadline { get; } = deadline;
         public DateTimeOffset HardDeadline { get; set; }
         public bool Active { get; set; }
         public bool Failed { get; set; }
         public bool TopologyPending { get; set; }
-        public HashSet<ushort> RetiredNumbers { get; } = [];
+        public List<(ushort Number, uint Nonce)> Retired { get; } = [];
+
+        public void Retire(Peer peer)
+        {
+            Retired.RemoveAll(entry => entry.Number == peer.Number);
+            Retired.Add((peer.Number, peer.Member.Nonce));
+        }
         public List<Peer> Peers { get; } = [];
     }
 
@@ -90,21 +98,47 @@ public sealed class SignalingDirectory(SignalingOptions options)
             if (identities.Count - removed.Length + added.Length > options.MaxConnections) return false;
             foreach (var peer in removed)
             {
-                allocation.RetiredNumbers.Add(peer.Number);
+                allocation.Retire(peer);
                 allocation.Peers.Remove(peer);
                 RemovePeer(peer);
             }
             var used = allocation.Peers.Select(peer => peer.Number).ToHashSet();
             foreach (var member in added)
             {
-                var number = Enumerable.Range(1, 10).Select(value => (ushort)value).First(value => !used.Contains(value));
+                var number = Enumerable.Range(1, 10).Select(value => (ushort)value).Where(value => !used.Contains(value))
+                    .MinBy(value => allocation.Retired.FindIndex(entry => entry.Number == value));
                 used.Add(number);
-                allocation.RetiredNumbers.Remove(number);
                 var peer = new Peer(allocation, member, number);
                 allocation.Peers.Add(peer);
                 identities.Add(peer.Identity, peer);
             }
             allocation.TopologyPending = added.Length != 0;
+            return true;
+        }
+    }
+
+    public bool Leave(string session, string account, string representative)
+    {
+        lock (gate)
+        {
+            if (!sessions.TryGetValue(session, out var allocation) || !Valid(allocation) || !allocation.Active) return false;
+            var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
+            if (peer is null || account == representative || allocation.Peers.All(p => p.Member.Account != representative)) return false;
+            allocation.Representative = representative;
+            allocation.Retire(peer);
+            allocation.Peers.Remove(peer);
+            RemovePeer(peer);
+            allocation.TopologyPending &= allocation.Peers.Any(p => !p.Registered);
+            var body = new WireWriter();
+            body.WriteBytes16(Encoding.ASCII.GetBytes(session));
+            body.WriteUInt16(peer.Number);
+            var notice = new SignalingDelivery(3, 2, 0x10, body.ToArray());
+            foreach (var remaining in allocation.Peers.Where(p => p.Registered))
+            {
+                if (!remaining.Out.Writer.TryWrite(notice)) continue;
+                remaining.PeakDeliveries = Math.Max(remaining.PeakDeliveries, remaining.Out.Reader.Count);
+                remaining.DeliveryReady?.Invoke();
+            }
             return true;
         }
     }
@@ -222,7 +256,8 @@ public sealed class SignalingDirectory(SignalingOptions options)
             var allocation = Select(session, connection);
             if (allocation is null) return DeliveryResult.Unavailable;
             var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
-            if (peer is null || !peer.Registered) return DeliveryResult.Unavailable;
+            if (peer is null) return DeliveryResult.RecipientLeft;
+            if (!peer.Registered) return DeliveryResult.Unavailable;
             if (peer.Out.Writer.TryWrite(delivery))
             {
                 peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
@@ -263,6 +298,12 @@ public sealed class SignalingDirectory(SignalingOptions options)
             var peer = Find(session, account, connection);
             if (peer is not null) peer.Allocation.Failed = true;
         }
+    }
+
+    public void Disconnect(string session, string account, string connection, string reason)
+    {
+        try { if (IsAttached(session, account, connection)) MemberLost?.Invoke(session, account, reason); }
+        finally { Detach(session, account, connection); }
     }
 
     public void Remove(string session)
@@ -312,7 +353,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
     {
         var now = DateTimeOffset.UtcNow;
         return listening && !allocation.Failed && now < allocation.HardDeadline
-            && (allocation.Active ? allocation.Peers.All(p => now - p.LastSeen < TimeSpan.FromSeconds(options.IdleTimeoutSeconds)) : now < allocation.Deadline);
+            && (allocation.Active ? allocation.Peers.All(p => p.Connection is not null || now - p.LastSeen < TimeSpan.FromSeconds(options.IdleTimeoutSeconds)) : now < allocation.Deadline);
     }
 
     private Allocation? Select(string session, string? connection)
@@ -339,7 +380,16 @@ public sealed class SignalingDirectory(SignalingOptions options)
         lock (gate)
         {
             var allocation = Select(session, connection);
-            return allocation is not null && allocation.RetiredNumbers.Contains(number);
+            return allocation is not null && allocation.Retired.Any(entry => entry.Number == number);
+        }
+    }
+
+    public bool IsRetired(string session, string connection, ushort number, uint nonce)
+    {
+        lock (gate)
+        {
+            var allocation = Select(session, connection);
+            return allocation is not null && allocation.Retired.Contains((number, nonce));
         }
     }
 
