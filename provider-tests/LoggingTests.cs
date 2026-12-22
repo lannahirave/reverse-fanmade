@@ -1,10 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ReVerse.Capture.Capturing;
 using ReVerse.Traffic;
 
 namespace Provider.Tests;
 
-internal static class LoggingTests
+internal static partial class LoggingTests
 {
     internal static void Run()
     {
@@ -16,21 +18,21 @@ internal static class LoggingTests
             using (var requests = new RequestLog(folder))
             using (var detailed = new DetailedTrafficLog(folder))
             {
-                detailed.Write("disabled", new { });
+                detailed.Write("disabled", new JsonObject());
                 Assert.That(!Directory.GetFiles(folder, "detailed-traffic-*.jsonl").Any(), "disabled logging creates no file");
                 detailed.Enabled = true;
                 for (var i = 0; i < 140; i++)
                 {
-                    requests.WriteAsync(new { type = "request", index = i, payload }).GetAwaiter().GetResult();
-                    detailed.Write("traffic", new { index = i, payload });
+                    requests.WriteAsync(new JsonObject { ["type"] = "request", ["index"] = i, ["payload"] = payload }).GetAwaiter().GetResult();
+                    detailed.Write("traffic", new JsonObject { ["index"] = i, ["payload"] = payload });
                 }
-                Parallel.For(140, 340, i => requests.WriteAsync(new { type = "request", index = i, payload }).GetAwaiter().GetResult());
+                Parallel.For(140, 340, i => requests.WriteAsync(new JsonObject { ["type"] = "request", ["index"] = i, ["payload"] = payload }).GetAwaiter().GetResult());
                 Assert.That(requests.LastError is null && detailed.LastError is null, "healthy writes report no error");
             }
             CheckFiles(folder, "requests", 340, false);
             CheckFiles(folder, "detailed-traffic", 140, true);
             using (var append = new RequestLog(folder))
-                append.WriteAsync(new { type = "request", index = 340, payload }).GetAwaiter().GetResult();
+                append.WriteAsync(new JsonObject { ["type"] = "request", ["index"] = 340, ["payload"] = payload }).GetAwaiter().GetResult();
             CheckFiles(folder, "requests", 341, false);
 
             var blocked = Path.Combine(folder, "blocked");
@@ -43,8 +45,8 @@ internal static class LoggingTests
             failedDetailed.Failed += _ => detailedFailures++;
             for (var i = 0; i < 2; i++)
             {
-                failedRequests.WriteAsync(new { index = i }).GetAwaiter().GetResult();
-                failedDetailed.Write("failure", new { index = i });
+                failedRequests.WriteAsync(new JsonObject { ["index"] = i }).GetAwaiter().GetResult();
+                failedDetailed.Write("failure", new JsonObject { ["index"] = i });
             }
             failedDetailed.FlushAsync().GetAwaiter().GetResult();
             Assert.That(failedRequests.LastError is not null && failedDetailed.LastError is not null, "file failures remain observable");
@@ -69,8 +71,8 @@ internal static class LoggingTests
         using var release = new ManualResetEventSlim();
         using (var detailed = new DetailedTrafficLog(folder) { Enabled = true })
         {
-            detailed.Write("blocked", new Blocked(release));
-            for (var i = 0; i < attempts; i++) detailed.Write("burst", new { index = i });
+            detailed.Write("blocked", Hold(release));
+            for (var i = 0; i < attempts; i++) detailed.Write("burst", new JsonObject { ["index"] = i });
             release.Set();
         }
         var records = Read(folder);
@@ -85,20 +87,26 @@ internal static class LoggingTests
         public bool Released { get { release.Wait(TimeSpan.FromSeconds(10)); return true; } }
     }
 
+    [JsonSerializable(typeof(Blocked))]
+    private sealed partial class BlockedJsonContext : JsonSerializerContext;
+
+    private static JsonObject Hold(ManualResetEventSlim release) =>
+        new() { ["blocked"] = JsonValue.Create(new Blocked(release), BlockedJsonContext.Default.Blocked) };
+
     private static void Toggle(string folder)
     {
         var on = false;
         var checks = 0;
         using (var detailed = new DetailedTrafficLog(folder, () => { checks++; return on; }))
         {
-            for (var i = 0; i < 1000; i++) detailed.Write("off", new { });
+            for (var i = 0; i < 1000; i++) detailed.Write("off", new JsonObject());
             Assert.That(checks < 50, "disabled logging does not check the control file for every record");
             on = true;
             Assert.That(detailed.IsEnabled, "an explicit check sees the change at once");
-            detailed.Write("on", new { });
+            detailed.Write("on", new JsonObject());
             on = false;
             Assert.That(!detailed.IsEnabled, "an explicit check sees logging stop at once");
-            detailed.Write("off", new { });
+            detailed.Write("off", new JsonObject());
         }
         Assert.That(Read(folder).Select(r => r.GetProperty("type").GetString()).SequenceEqual(["on"]), "only records made while logging is on are written");
     }
@@ -107,13 +115,13 @@ internal static class LoggingTests
     {
         using var release = new ManualResetEventSlim();
         using var detailed = new DetailedTrafficLog(folder) { Enabled = true };
-        detailed.Write("blocked", new Blocked(release));
+        detailed.Write("blocked", Hold(release));
         for (var i = 0; i < 64; i++)
         {
-            var headers = new Dictionary<string, string[]> { ["value"] = [new string('h', 512 * 1024)] };
-            detailed.Write("headers", new { headers }, DetailedTrafficLog.SizeOf(headers));
+            var headers = new Dictionary<string, string?[]> { ["value"] = [new string('h', 512 * 1024)] };
+            detailed.Write("headers", new JsonObject { ["headers"] = headers.ToJson() }, DetailedTrafficLog.SizeOf(headers));
         }
-        var status = System.Text.Json.JsonSerializer.SerializeToElement(detailed.TakeStatus());
+        var status = JsonDocument.Parse(detailed.TakeStatus().ToJsonString()).RootElement;
         release.Set();
         Assert.That(status.GetProperty("droppedRecords").GetInt64() > 0
             && status.GetProperty("pendingBytes").GetInt64() is > DetailedTrafficLog.MaxQueuedBytes / 2 and <= DetailedTrafficLog.MaxQueuedBytes,
@@ -123,7 +131,7 @@ internal static class LoggingTests
     private static void Gap(string folder)
     {
         using var detailed = new DetailedTrafficLog(folder) { Enabled = true };
-        detailed.Write("oversized", new { }, (int)DetailedTrafficLog.MaxQueuedBytes);
+        detailed.Write("oversized", new JsonObject(), (int)DetailedTrafficLog.MaxQueuedBytes);
         detailed.FlushAsync().GetAwaiter().GetResult();
         Assert.That(Directory.GetFiles(folder, "detailed-traffic-*.jsonl").SelectMany(path =>
         {

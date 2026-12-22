@@ -194,7 +194,7 @@ public sealed class EmoteBridge : IAsyncDisposable
             foreach (var key in new[] { "action", "member", "bank", "motion", "loop", "hide_weapon", "hold", "char", "name" })
                 if (ev[key] is { } value) body[key] = value.DeepClone();
             using var request = Request(HttpMethod.Post, "/relay/emote");
-            request.Content = JsonContent.Create(body);
+            request.Content = JsonContent.Create(body, RelayJsonContext.Default.JsonObject);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             try
@@ -213,7 +213,7 @@ public sealed class EmoteBridge : IAsyncDisposable
 
     private static async Task<bool> DanceReply(HttpResponseMessage response, CancellationToken ct)
     {
-        try { return (await response.Content.ReadFromJsonAsync<JsonObject>(ct))?["delivered"] is JsonValue; }
+        try { return (await response.Content.ReadFromJsonAsync(RelayJsonContext.Default.JsonObject, ct))?["delivered"] is JsonValue; }
         catch (Exception ex) when (ex is JsonException or NotSupportedException) { return false; }
     }
 
@@ -238,7 +238,7 @@ public sealed class EmoteBridge : IAsyncDisposable
                     await Task.Delay(TimeSpan.FromSeconds(3), ct);
                     continue;
                 }
-                var reply = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
+                var reply = await response.Content.ReadFromJsonAsync(RelayJsonContext.Default.JsonObject, timeout.Token);
                 if (reply?["epoch"] is not JsonValue epochValue || !epochValue.TryGetValue<string>(out var epoch))
                 {
                     SetLink("error", "backend does not support dance sync");

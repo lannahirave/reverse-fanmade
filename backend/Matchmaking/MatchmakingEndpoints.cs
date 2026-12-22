@@ -83,12 +83,12 @@ public sealed class MatchmakingEndpoints(MatchmakingCoordinator coordinator, Gam
             context.Response.Headers.CacheControl = "no-store";
             var payload = System.Text.Encoding.UTF8.GetBytes(response.ToJsonString());
             context.Response.ContentLength = payload.Length;
-            await log.WriteAsync(new
+            await log.WriteAsync(new JsonObject
             {
-                type = "matchmakingRequest", timestampUtc = DateTimeOffset.UtcNow, account, method, path,
-                sessionRead = path == "/v1/gameSession" && method == "GET" ? GameSessionRead.Audit(context.Request) : null,
-                request = ProtocolAudit.Redact(request), responseStatusCode = status, response = ProtocolAudit.Redact(response),
-                responseSource = "matchmaking", reason
+                ["type"] = "matchmakingRequest", ["timestampUtc"] = DateTimeOffset.UtcNow, ["account"] = account, ["method"] = method, ["path"] = path,
+                ["sessionRead"] = path == "/v1/gameSession" && method == "GET" ? GameSessionRead.Audit(context.Request) : null,
+                ["request"] = ProtocolAudit.Redact(request), ["responseStatusCode"] = status, ["response"] = ProtocolAudit.Redact(response),
+                ["responseSource"] = "matchmaking", ["reason"] = reason
             });
             RequestTiming.Mark(context, "requestLog");
             await context.Response.Body.WriteAsync(payload, context.RequestAborted);

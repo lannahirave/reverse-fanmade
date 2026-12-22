@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace ReVerse.Capture.Protocol;
@@ -75,7 +75,7 @@ public sealed class DynamicRoutes(
         if (TokenRefresh.IsMatch(path) && method == "GET") return await TokenResponseAsync(context, false);
         if (OpenService.IsMatch(path) && method == "POST") return OpenResponse(context);
         if (VerifyService.IsMatch(path) && method is "GET" or "POST") return VerifyResponse(context);
-        if (CloseService.IsMatch(path) && method == "POST") return JsonResponse(new { });
+        if (CloseService.IsMatch(path) && method == "POST") return JsonResponse(new JsonObject());
         if (ServiceProfile.IsMatch(path) && method == "GET") return ServiceProfileResponse(context, path);
         if (Nickname.IsMatch(path) && method == "GET") return NicknameResponse(context, path);
         if (RelationshipV2.IsMatch(path)) return RelationshipV2Response(context, path, method);
@@ -89,7 +89,7 @@ public sealed class DynamicRoutes(
 
     private string? HandleMessaging(HttpContext context, string method)
     {
-        if (method == "POST") return JsonResponse(new { messageId = Guid.NewGuid().ToString("N") });
+        if (method == "POST") return JsonResponse(new JsonObject { ["messageId"] = Guid.NewGuid().ToString("N") });
         if (method != "GET") return null;
 
 
@@ -97,46 +97,46 @@ public sealed class DynamicRoutes(
 
 
 
-        return JsonResponse(new { messages = Array.Empty<object>() });
+        return JsonResponse(new JsonObject { ["messages"] = new JsonArray() });
     }
 
     private string HandleBatchGetServiceId(HttpContext context, bool reverse)
     {
         var accountId = IdentityFor(context).AccountId;
         return reverse
-            ? JsonResponse(new { matched = new[] { new { sub = accountId } }, unmatched = Array.Empty<object>() })
-            : JsonResponse(new
+            ? JsonResponse(new JsonObject { ["matched"] = new JsonArray(new JsonObject { ["sub"] = accountId }), ["unmatched"] = new JsonArray() })
+            : JsonResponse(new JsonObject
             {
-                matched = new[] { new { service = "steam", sub = accountId, service_user_id = accountId } },
-                unmatched = Array.Empty<object>()
+                ["matched"] = new JsonArray(new JsonObject { ["service"] = "steam", ["sub"] = accountId, ["service_user_id"] = accountId }),
+                ["unmatched"] = new JsonArray()
             });
     }
 
     private string HandlePresence(HttpContext context)
     {
         var accountId = IdentityFor(context).AccountId;
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            presences = new[]
-            {
-                new
+            ["presences"] = new JsonArray
+            (
+                new JsonObject
                 {
-                    accountId,
-                    online = true,
-                    lastOfflineChangedAt = 0,
-                    apps = new[]
-                    {
-                        new
+                    ["accountId"] = accountId,
+                    ["online"] = true,
+                    ["lastOfflineChangedAt"] = 0,
+                    ["apps"] = new JsonArray
+                    (
+                        new JsonObject
                         {
-                            app = "reverse",
-                            platform = "steam",
-                            service = "steam",
-                            userId = accountId,
-                            gamesessionIds = Array.Empty<string>()
+                            ["app"] = "reverse",
+                            ["platform"] = "steam",
+                            ["service"] = "steam",
+                            ["userId"] = accountId,
+                            ["gamesessionIds"] = new JsonArray()
                         }
-                    }
+                    )
                 }
-            }
+            )
         });
     }
 
@@ -169,11 +169,11 @@ public sealed class DynamicRoutes(
                 resolution.Source, identity.AccountId, identity.Nickname, resolution.Detail);
         }
 
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            rebe_token = token,
-            gcp_token = "local-gcp-dev",
-            gcp_token_expire = now + RebeTokenFactory.LifetimeSeconds
+            ["rebe_token"] = token,
+            ["gcp_token"] = "local-gcp-dev",
+            ["gcp_token_expire"] = now + RebeTokenFactory.LifetimeSeconds
         });
     }
 
@@ -186,33 +186,33 @@ public sealed class DynamicRoutes(
         var identity = IdentityFor(context);
         var key = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         state.SetIdentity(identity, key);
-        return JsonResponse(new { expires_at = expiresAt, session_key = key });
+        return JsonResponse(new JsonObject { ["expires_at"] = expiresAt, ["session_key"] = key });
     }
 
     private string VerifyResponse(HttpContext context)
     {
         var identity = IdentityFor(context);
-        return JsonResponse(new { id_token = new { sub = identity.AccountId, sub_nickname = identity.Nickname } });
+        return JsonResponse(new JsonObject { ["id_token"] = new JsonObject { ["sub"] = identity.AccountId, ["sub_nickname"] = identity.Nickname } });
     }
 
     private string ServiceProfileResponse(HttpContext context, string path)
     {
         var sub = SubFrom(context, path, ServiceProfile);
         var identity = state.ResolveAccount(sub, RelayIdentity.Enabled(context));
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            users = new[]
-            {
-                new
+            ["users"] = new JsonArray
+            (
+                new JsonObject
                 {
-                    service = "steam",
-                    sub,
-                    service_profiles = new[]
-                    {
-                        new { service = "steam", service_user_id = sub, nickname = identity.Nickname }
-                    }
+                    ["service"] = "steam",
+                    ["sub"] = sub,
+                    ["service_profiles"] = new JsonArray
+                    (
+                        new JsonObject { ["service"] = "steam", ["service_user_id"] = sub, ["nickname"] = identity.Nickname }
+                    )
                 }
-            }
+            )
         });
     }
 
@@ -220,17 +220,17 @@ public sealed class DynamicRoutes(
     {
         var sub = SubFrom(context, path, Nickname);
         var identity = state.ResolveAccount(sub, RelayIdentity.Enabled(context));
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            users = new[]
-            {
-                new
+            ["users"] = new JsonArray
+            (
+                new JsonObject
                 {
-                    service = "steam",
-                    sub,
-                    nicknames = new[] { new { service = "steam", nickname = identity.Nickname } }
+                    ["service"] = "steam",
+                    ["sub"] = sub,
+                    ["nicknames"] = new JsonArray(new JsonObject { ["service"] = "steam", ["nickname"] = identity.Nickname })
                 }
-            }
+            )
         });
     }
 
@@ -246,15 +246,15 @@ public sealed class DynamicRoutes(
 
     private string RelationshipV2Response(HttpContext context, string path, string method)
     {
-        if (method != "GET") return JsonResponse(new { });
+        if (method != "GET") return JsonResponse(new JsonObject());
         var sub = SubFrom(context, path, RelationshipV2);
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            amount = 1,
-            relations = new[]
-            {
-                new { accountId = sub, createdAt = 0 }
-            }
+            ["amount"] = 1,
+            ["relations"] = new JsonArray
+            (
+                new JsonObject { ["accountId"] = sub, ["createdAt"] = 0 }
+            )
         });
     }
 
@@ -268,18 +268,18 @@ public sealed class DynamicRoutes(
 
     private string RelationshipFriendRequestResponse(HttpContext context, string path, string method)
     {
-        if (method != "GET") return JsonResponse(new { });
+        if (method != "GET") return JsonResponse(new JsonObject());
         var sub = SubFrom(context, path, RelationshipFriendRequest);
         var requestType = context.Request.Query["requestType"].FirstOrDefault();
         if (string.IsNullOrEmpty(requestType)) requestType = "FRIEND_REQ";
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            amount = 1,
-            requestType,
-            requestList = new[]
-            {
-                new { accountId = sub, createdAt = 0 }
-            }
+            ["amount"] = 1,
+            ["requestType"] = requestType,
+            ["requestList"] = new JsonArray
+            (
+                new JsonObject { ["accountId"] = sub, ["createdAt"] = 0 }
+            )
         });
     }
 
@@ -292,13 +292,13 @@ public sealed class DynamicRoutes(
 
 
 
-        return JsonResponse(new
+        return JsonResponse(new JsonObject
         {
-            playarea = id,
-            region = id,
-            set = new { area = id, region = id },
-            auto = new { area = id, region = id },
-            areas = new[] { new { name = id, regions = new[] { new { name = id, state = "up", latency = 1 } } } }
+            ["playarea"] = id,
+            ["region"] = id,
+            ["set"] = new JsonObject { ["area"] = id, ["region"] = id },
+            ["auto"] = new JsonObject { ["area"] = id, ["region"] = id },
+            ["areas"] = new JsonArray(new JsonObject { ["name"] = id, ["regions"] = new JsonArray(new JsonObject { ["name"] = id, ["state"] = "up", ["latency"] = 1 }) })
         });
     }
 
@@ -306,11 +306,11 @@ public sealed class DynamicRoutes(
 
 
     private static string PlayareaUserActionResponse() =>
-        JsonResponse(new
+        JsonResponse(new JsonObject
         {
-            set = new { area = "RVS-B-WW", region = "RVS-B-WW" },
-            auto = new { area = "RVS-B-WW", region = "RVS-B-WW" },
-            areas = new[] { new { name = "RVS-B-WW", regions = new[] { new { name = "RVS-B-WW", state = "up", latency = 1 } } } }
+            ["set"] = new JsonObject { ["area"] = "RVS-B-WW", ["region"] = "RVS-B-WW" },
+            ["auto"] = new JsonObject { ["area"] = "RVS-B-WW", ["region"] = "RVS-B-WW" },
+            ["areas"] = new JsonArray(new JsonObject { ["name"] = "RVS-B-WW", ["regions"] = new JsonArray(new JsonObject { ["name"] = "RVS-B-WW", ["state"] = "up", ["latency"] = 1 }) })
         });
 
     private SteamIdentity IdentityFor(HttpContext context)
@@ -328,5 +328,5 @@ public sealed class DynamicRoutes(
         return identity;
     }
 
-    private static string JsonResponse(object value) => JsonSerializer.Serialize(value);
+    private static string JsonResponse(JsonObject value) => value.ToJsonString();
 }

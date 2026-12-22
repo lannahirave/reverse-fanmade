@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using ReVerse.Capture.Serialization;
 using ReVerse.Capture.Signaling;
 using ReVerse.Traffic;
 using Serilog;
@@ -22,12 +24,11 @@ public sealed class UdpLogOptions
 
 public sealed record UdpLogRecord(string EventId, DateTimeOffset TimestampUtc, string Stage,
     string? Connection, string? Session, string? Sender, string? Recipient, string? ForwardingId,
-    object? Details, byte[] Bytes, string PayloadKind);
+    JsonObject? Details, byte[] Bytes, string PayloadKind);
 
 public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
 {
     public const long FileSizeLimitBytes = 10_000_000;
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly object enqueueGate = new();
     private readonly UdpLogOptions options;
     private readonly Channel<UdpLogRecord> queue;
@@ -74,7 +75,7 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
 
     public void Record(string stage, string? connection = null, string? session = null,
         string? sender = null, string? recipient = null, string? forwardingId = null,
-        object? details = null, ReadOnlyMemory<byte> bytes = default, string payloadKind = "bytes")
+        JsonObject? details = null, ReadOnlyMemory<byte> bytes = default, string payloadKind = "bytes")
     {
         lock (enqueueGate)
         {
@@ -131,7 +132,7 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         if (total == reportedDrops) return;
         write(new UdpLogRecord(run + ":" + Interlocked.Increment(ref nextId), DateTimeOffset.UtcNow,
             "logging_gap", null, null, null, null, null,
-            new { droppedSinceLastReport = total - reportedDrops, droppedTotal = total }, [], "bytes"));
+            new JsonObject { ["droppedSinceLastReport"] = total - reportedDrops, ["droppedTotal"] = total }, [], "bytes"));
         reportedDrops = total;
         Log.ForContext("UserFacing", true).Warning("UDP logging could not keep up; {DroppedRecords} log records have been dropped. Network forwarding continues.", total);
     }
@@ -140,25 +141,27 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
     {
         var payload = UdpPayload.Describe(record.Bytes, record.PayloadKind);
         var description = DescribeStage(record.Stage);
-        var line = JsonSerializer.Serialize(new
+        var line = new JsonObject
         {
-            description, schemaVersion = 1, record.EventId, record.TimestampUtc, record.Stage, record.Connection,
-            record.Session, record.Sender, record.Recipient, record.ForwardingId, record.Details, payload
-        }, Json);
+            ["description"] = description, ["schemaVersion"] = 1, ["eventId"] = record.EventId, ["timestampUtc"] = record.TimestampUtc, ["stage"] = record.Stage, ["connection"] = record.Connection,
+            ["session"] = record.Session, ["sender"] = record.Sender, ["recipient"] = record.Recipient, ["forwardingId"] = record.ForwardingId, ["details"] = record.Details, ["payload"] = payload.ToJson()
+        }.ToJsonString();
         jsonFile?.Write(line);
         var text = new StringBuilder()
             .AppendLine($"[{record.TimestampUtc:O}] {description} ({record.Stage})  event={record.EventId}")
             .AppendLine($"  {record.Sender ?? "unknown"} -> {record.Recipient ?? "unknown"}")
             .AppendLine($"  session={record.Session ?? "unassigned"} connection={record.Connection ?? "unassigned"} forwarding={record.ForwardingId ?? "none"}")
-            .AppendLine("  details: " + JsonSerializer.Serialize(record.Details, Json))
-            .AppendLine("  decoded: " + JsonSerializer.Serialize(payload.Decoded, Json))
+            .AppendLine("  details: " + Text(record.Details))
+            .AppendLine("  decoded: " + Text(payload.Decoded))
             .AppendLine($"  payload: {payload.ByteCount} bytes; {payload.Note}");
         if (payload.Hex is not null)
             for (var offset = 0; offset < payload.Hex.Length; offset += 64)
                 text.AppendLine($"    {offset / 2:x6}: {payload.Hex.Substring(offset, Math.Min(64, payload.Hex.Length - offset))}");
-        if (payload.Utf8 is not null) text.AppendLine("  text: " + JsonSerializer.Serialize(payload.Utf8));
+        if (payload.Utf8 is not null) text.AppendLine("  text: \"" + JsonEncodedText.Encode(payload.Utf8) + "\"");
         textFile?.Write(text.ToString().TrimEnd());
     }
+
+    private static string Text(JsonNode? value) => value?.ToJsonString() ?? "null";
 
     private static string DescribeStage(string stage) => stage switch
     {
@@ -192,29 +195,29 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
     public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 }
 
-internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, string? Utf8, string Note, object? Decoded)
+internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, string? Utf8, string Note, JsonNode? Decoded)
 {
     private static readonly UTF8Encoding Utf8Encoding = new(false, true);
     internal static UdpPayload Describe(byte[] bytes, string kind)
     {
-        object? decoded = null;
+        JsonNode? decoded = null;
         var note = "Exact bytes; gameplay meaning is not inferred.";
         if (kind == "registration") return new(bytes.Length, null, null, null, "Registration credential omitted.", null);
         if (kind == "datagram")
         {
-            var records = new List<object>();
+            var records = new JsonArray();
             var handshake = false;
             for (var offset = 0; offset + 13 <= bytes.Length && records.Count < 64;)
             {
                 if (bytes[offset] is < 20 or > 25 || bytes[offset + 1] != 0xfe || bytes[offset + 2] is not (0xff or 0xfd))
                 {
-                    records.Add(new { offset, error = "Invalid DTLS record header; remaining bytes are uninterpreted" });
+                    records.Add((JsonNode)new JsonObject { ["offset"] = offset, ["error"] = "Invalid DTLS record header; remaining bytes are uninterpreted" });
                     break;
                 }
                 var epoch = (bytes[offset + 3] << 8) | bytes[offset + 4];
                 var size = (bytes[offset + 11] << 8) | bytes[offset + 12];
-                records.Add(new { contentType = bytes[offset], epoch, bodyBytes = size,
-                    recordSequence = Convert.ToHexString(bytes.AsSpan(offset + 5, 6)) });
+                records.Add((JsonNode)new JsonObject { ["contentType"] = bytes[offset], ["epoch"] = epoch, ["bodyBytes"] = size,
+                    ["recordSequence"] = Convert.ToHexString(bytes.AsSpan(offset + 5, 6)) });
                 handshake |= epoch == 0;
                 if (size > bytes.Length - offset - 13) break;
                 offset += 13 + size;
@@ -227,26 +230,26 @@ internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, st
             try
             {
                 var packet = WirePacket.Parse(bytes);
-                decoded = new
+                decoded = new JsonObject
                 {
-                    packet.Class, packet.Sequence,
-                    contents = packet.Contents.Select<WireContent, object>(content => content switch
+                    ["class"] = packet.Class, ["sequence"] = packet.Sequence,
+                    ["contents"] = packet.Contents.Select(content => content switch
                     {
-                        WireFragment fragment => new { type = "fragment", fragment.Channel, fragment.Descriptor, fragment.Offset, fragment.IsFinal, fragment.IsReliable, bytes = fragment.Data.Length },
-                        WireAcknowledgment ack => new { type = "acknowledgment", ack.Delay, ack.Ranges },
-                        WireControl control => new { type = "control", control.Code, control.Values,
-                            meaning = control.Code switch { 1 => "no-op", 3 => "startup probe", 4 => "probe response", 5 => "startup gate",
+                        WireFragment fragment => new JsonObject { ["type"] = "fragment", ["channel"] = fragment.Channel, ["descriptor"] = fragment.Descriptor, ["offset"] = fragment.Offset, ["isFinal"] = fragment.IsFinal, ["isReliable"] = fragment.IsReliable, ["bytes"] = fragment.Data.Length },
+                        WireAcknowledgment ack => new JsonObject { ["type"] = "acknowledgment", ["delay"] = ack.Delay, ["ranges"] = ack.Ranges.ToJson() },
+                        WireControl control => new JsonObject { ["type"] = "control", ["code"] = control.Code, ["values"] = control.Values.ToJson(),
+                            ["meaning"] = control.Code switch { 1 => "no-op", 3 => "startup probe", 4 => "probe response", 5 => "startup gate",
                                 0x12 => "startup request 18", 0x13 => "startup response 19", 0x14 => "startup request 20", 0x15 => "startup response 21", _ => "unknown control" } },
-                        WireSettings settings => new { type = "settings", settings.Entries },
-                        _ => new { type = "padding" }
-                    }).ToArray()
+                        WireSettings settings => new JsonObject { ["type"] = "settings", ["entries"] = settings.Entries.ToJson() },
+                        _ => new JsonObject { ["type"] = "padding" }
+                    }).ToJsonArray()
                 };
                 if (kind == "wire_in" && packet.Contents.Any(c => c is WireFragment))
                     return new(bytes.Length, null, null, null, "Incoming fragment bytes omitted to exclude split registration credentials. Non-credential assembled messages are logged separately.", decoded);
             }
             catch (WireFormatException error)
             {
-                return new(bytes.Length, null, null, null, "Invalid plaintext omitted because credential boundaries are unknown.", new { error = error.Message });
+                return new(bytes.Length, null, null, null, "Invalid plaintext omitted because credential boundaries are unknown.", new JsonObject { ["error"] = error.Message });
             }
         }
         if (kind == "peer")
@@ -261,10 +264,10 @@ internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, st
                 ushort? secondaryMetadata = secondaryLength == 0 ? null : reader.ReadUInt16();
                 _ = reader.ReadBytes(secondaryLength);
                 reader.RequireEnd();
-                decoded = new { secondaryMetadata, tag, version, senderNonce, recipientNonce, primaryLength, secondaryLength,
-                    primary = PeerPrimaryDiagnostics.Inspect(primary.Span, senderNonce, recipientNonce) };
+                decoded = new JsonObject { ["secondaryMetadata"] = secondaryMetadata, ["tag"] = tag, ["version"] = version, ["senderNonce"] = senderNonce, ["recipientNonce"] = recipientNonce, ["primaryLength"] = primaryLength, ["secondaryLength"] = secondaryLength,
+                    ["primary"] = PeerPrimaryDiagnostics.Inspect(primary.Span, senderNonce, recipientNonce).ToJson() };
             }
-            catch (WireFormatException error) { decoded = new { error = error.Message }; }
+            catch (WireFormatException error) { decoded = new JsonObject { ["error"] = error.Message }; }
         }
         string? utf8;
         try { utf8 = Utf8Encoding.GetString(bytes); } catch (DecoderFallbackException) { utf8 = null; }

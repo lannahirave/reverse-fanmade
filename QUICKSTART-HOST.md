@@ -59,8 +59,8 @@ the host. ZeroTier must also be allowed to communicate on the managed network.
    http://10.205.138.26:6080
    ```
 
-The backend folder must contain the supplied `ReVerse.Capture.exe`. If an
-unusual option is required, expand **Advanced command** before starting it.
+The backend folder must contain the supplied `ReVerse.Capture.exe` and
+`e_sqlite3.dll`. If an unusual option is required, expand **Advanced command** before starting it.
 
 ## 4. Start the host's relay
 
@@ -92,8 +92,8 @@ password, so each player should use a different one.
 
 ## 6. Linux or Steam Deck host
 
-The backend and Avalonia relay packages include their .NET runtime. The
-Avalonia host panel also works on Linux and Steam Deck.
+The backend and Avalonia relay packages do not need .NET installed. They need
+glibc 2.34 or later. The Avalonia host panel also works on Linux and Steam Deck.
 
 1. Extract the backend and relay packages.
 2. Start `Relay.Avalonia`.

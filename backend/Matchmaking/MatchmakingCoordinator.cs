@@ -53,7 +53,7 @@ public sealed class MatchmakingCoordinator(
         }
     }
 
-    private void Trace(string type, object data, int variableBytes = 0) => detailed?.Write(type, data, variableBytes);
+    private void Trace(string type, JsonObject data, int variableBytes = 0) => detailed?.Write(type, data, variableBytes);
 
     private void Observe(LatencyWindow window, long started)
     {
@@ -111,8 +111,8 @@ public sealed class MatchmakingCoordinator(
             tickets.Add(ticket.Id, ticket);
             QueueChanged(ticket);
             TicketEvent(ticket, "submitted");
-            Trace("ticketSubmitted", new { ticketId = ticket.Id, account, ruleset = ticket.Ruleset,
-                queuedTickets = tickets.Values.Count(t => t.State == "queued" && t.Ruleset == ticket.Ruleset) });
+            Trace("ticketSubmitted", new JsonObject { ["ticketId"] = ticket.Id, ["account"] = account, ["ruleset"] = ticket.Ruleset,
+                ["queuedTickets"] = tickets.Values.Count(t => t.State == "queued" && t.Ruleset == ticket.Ruleset) });
             Log.ForContext("UserFacing", true).ForContext("TicketId", ticket.Id)
                 .Information("Player is searching for a match. Waiting for compatible players.");
 
@@ -256,8 +256,8 @@ public sealed class MatchmakingCoordinator(
                 session.LastJoinedAt = Stopwatch.GetTimestamp();
                 session.Sequence++;
                 SessionEvent(session, "member:players:created", GameJoinProtocol.CreatedEvent(player));
-                Trace("playerJoined", new { sessionId = session.Id, account, sinceSessionCreatedMs = LatencyWindow.ElapsedMs(session.CreatedAt),
-                    joined = session.Players.Count, reserved = session.Reserved.Count, capacity = session.Capacity });
+                Trace("playerJoined", new JsonObject { ["sessionId"] = session.Id, ["account"] = account, ["sinceSessionCreatedMs"] = LatencyWindow.ElapsedMs(session.CreatedAt),
+                    ["joined"] = session.Players.Count, ["reserved"] = session.Reserved.Count, ["capacity"] = session.Capacity });
                 if (refreshSignaling) RefreshSignaling(session, account);
                 else TryAllocateSignaling(session);
                 Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id)
@@ -315,8 +315,8 @@ public sealed class MatchmakingCoordinator(
                 if (session.SignalingRequestedAt is null)
                 {
                     session.SignalingRequestedAt = Stopwatch.GetTimestamp();
-                    Trace("signalingRequested", new { sessionId = session.Id, account, timeoutSeconds = timeout,
-                        sinceSessionCreatedMs = LatencyWindow.ElapsedMs(session.CreatedAt), joined = session.Players.Count, reserved = session.Reserved.Count });
+                    Trace("signalingRequested", new JsonObject { ["sessionId"] = session.Id, ["account"] = account, ["timeoutSeconds"] = timeout,
+                        ["sinceSessionCreatedMs"] = LatencyWindow.ElapsedMs(session.CreatedAt), ["joined"] = session.Players.Count, ["reserved"] = session.Reserved.Count });
                 }
                 TryAllocateSignaling(session);
                 return new();
@@ -416,7 +416,7 @@ public sealed class MatchmakingCoordinator(
         session.LastJoinedAt = Stopwatch.GetTimestamp();
         session.Sequence++;
         SessionEvent(session, "member:players:created", GameJoinProtocol.CreatedEvent(player));
-        Trace("privateSessionCreated", new { sessionId = session.Id, account, capacity });
+        Trace("privateSessionCreated", new JsonObject { ["sessionId"] = session.Id, ["account"] = account, ["capacity"] = capacity });
         Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id)
             .Information("Private lobby created. Waiting for players to join.");
         return new JsonObject
@@ -449,16 +449,16 @@ public sealed class MatchmakingCoordinator(
         return session;
     }
 
-    private void TicketEnded(Ticket ticket, string reason) => Trace("ticketEnded", new
+    private void TicketEnded(Ticket ticket, string reason) => Trace("ticketEnded", new JsonObject
     {
-        ticketId = ticket.Id, account = ticket.Owner, sessionId = ticket.SessionId, previousState = ticket.State, reason,
-        sinceSubmittedMs = LatencyWindow.ElapsedMs(ticket.SubmittedAt)
+        ["ticketId"] = ticket.Id, ["account"] = ticket.Owner, ["sessionId"] = ticket.SessionId, ["previousState"] = ticket.State, ["reason"] = reason,
+        ["sinceSubmittedMs"] = LatencyWindow.ElapsedMs(ticket.SubmittedAt)
     });
 
     private void EndSession(GameSessionRegistry.Session session, string reason)
     {
-        Trace("sessionEnded", new { sessionId = session.Id, reason, lifetimeMs = LatencyWindow.ElapsedMs(session.CreatedAt),
-            joined = session.Players.Count, reserved = session.Reserved.Count, capacity = session.Capacity, signalingAllocated = session.ProviderAllocated });
+        Trace("sessionEnded", new JsonObject { ["sessionId"] = session.Id, ["reason"] = reason, ["lifetimeMs"] = LatencyWindow.ElapsedMs(session.CreatedAt),
+            ["joined"] = session.Players.Count, ["reserved"] = session.Reserved.Count, ["capacity"] = session.Capacity, ["signalingAllocated"] = session.ProviderAllocated });
         registry.Sessions.Remove(session.Id);
         signaling.Remove(session.Id);
         foreach (var ticket in tickets.Values.Where(t => t.SessionId == session.Id && t.State == "offered")) FailTicket(ticket, reason);
@@ -490,7 +490,7 @@ public sealed class MatchmakingCoordinator(
         {
             session.Representative = representative;
             session.Sequence++;
-            Trace("representativeChanged", new { sessionId = session.Id, previous = account, account = representative });
+            Trace("representativeChanged", new JsonObject { ["sessionId"] = session.Id, ["previous"] = account, ["account"] = representative });
             SessionEvent(session, "representative:updated", new()
             {
                 ["representative"] = new JsonObject { ["accountId"] = representative, ["platform"] = "steam" }
@@ -500,8 +500,8 @@ public sealed class MatchmakingCoordinator(
         session.Players.Remove(account, out var player);
         session.Reserved.Remove(account);
         session.Sequence++;
-        Trace("playerLeft", new { sessionId = session.Id, account, reason = endReason, removal = reason,
-            joined = session.Players.Count, capacity = session.Capacity });
+        Trace("playerLeft", new JsonObject { ["sessionId"] = session.Id, ["account"] = account, ["reason"] = endReason, ["removal"] = reason,
+            ["joined"] = session.Players.Count, ["capacity"] = session.Capacity });
         SessionEvent(session, "member:players:deleted", GameJoinProtocol.DeletedEvent(player!, reason), recipients);
         foreach (var ticket in tickets.Values.Where(t => t.SessionId == session.Id && t.Owner == account && t.State == "offered")) FailTicket(ticket, endReason);
         Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id)
@@ -525,8 +525,8 @@ public sealed class MatchmakingCoordinator(
         }
         session.Reserved.Remove(account);
         session.Sequence++;
-        Trace("playerLeft", new { sessionId = session.Id, account, reason = endReason, removal = reason,
-            joined = session.Players.Count, capacity = session.Capacity });
+        Trace("playerLeft", new JsonObject { ["sessionId"] = session.Id, ["account"] = account, ["reason"] = endReason, ["removal"] = reason,
+            ["joined"] = session.Players.Count, ["capacity"] = session.Capacity });
         SessionEvent(session, "member:players:deleted", GameJoinProtocol.DeletedEvent(player, reason), recipients);
         Log.ForContext("UserFacing", true).ForContext("SessionId", session.Id)
             .Information("Player left the lobby. {PlayerCount}/{Capacity} places filled.", session.Players.Count, session.Capacity);
@@ -559,10 +559,10 @@ public sealed class MatchmakingCoordinator(
         if (!signaling.Allocate(session.Id, session.Representative, members, deadline)) { SignalingBlocked(session, "capacity_reached"); return; }
         session.ProviderAllocated = true;
         session.Sequence++;
-        Trace("signalingAllocated", new { sessionId = session.Id, players = members.Length,
-            sinceSessionCreatedMs = LatencyWindow.ElapsedMs(session.CreatedAt),
-            sinceLastJoinMs = session.LastJoinedAt is { } joined ? LatencyWindow.ElapsedMs(joined) : (double?)null,
-            sinceRequestMs = session.SignalingRequestedAt is { } requested ? LatencyWindow.ElapsedMs(requested) : (double?)null });
+        Trace("signalingAllocated", new JsonObject { ["sessionId"] = session.Id, ["players"] = members.Length,
+            ["sinceSessionCreatedMs"] = LatencyWindow.ElapsedMs(session.CreatedAt),
+            ["sinceLastJoinMs"] = session.LastJoinedAt is { } joined ? LatencyWindow.ElapsedMs(joined) : (double?)null,
+            ["sinceRequestMs"] = session.SignalingRequestedAt is { } requested ? LatencyWindow.ElapsedMs(requested) : (double?)null });
 
         foreach (var account in session.Reserved)
         {
@@ -578,7 +578,7 @@ public sealed class MatchmakingCoordinator(
     {
         if (session.SignalingBlockedReported || detailed is not { IsActive: true }) return;
         session.SignalingBlockedReported = true;
-        Trace("signalingBlocked", new { sessionId = session.Id, reason, players = session.Players.Count });
+        Trace("signalingBlocked", new JsonObject { ["sessionId"] = session.Id, ["reason"] = reason, ["players"] = session.Players.Count });
     }
 
     private void RefreshSignaling(GameSessionRegistry.Session session, string? credentialAccount = null)
@@ -714,11 +714,11 @@ public sealed class MatchmakingCoordinator(
             session.UseCrossPlay = first.Request["useCrossPlay"]!.GetValue<bool>();
             var offerId = Guid.NewGuid().ToString("N");
             session.OfferId = offerId;
-            Trace("matchFormed", new
+            Trace("matchFormed", new JsonObject
             {
-                sessionId = session.Id, offerId, ruleset = first.Ruleset, players = selected.Count, targetPlayers = count,
-                partial = selected.Count < count, sinceLastTicketMs = LatencyWindow.ElapsedMs(selected.Max(t => t.SubmittedAt)),
-                members = selected.Select(t => new { account = t.Owner, ticketId = t.Id, waitedMs = LatencyWindow.ElapsedMs(t.SubmittedAt) }).ToArray()
+                ["sessionId"] = session.Id, ["offerId"] = offerId, ["ruleset"] = first.Ruleset, ["players"] = selected.Count, ["targetPlayers"] = count,
+                ["partial"] = selected.Count < count, ["sinceLastTicketMs"] = LatencyWindow.ElapsedMs(selected.Max(t => t.SubmittedAt)),
+                ["members"] = selected.Select(t => new JsonObject { ["account"] = t.Owner, ["ticketId"] = t.Id, ["waitedMs"] = LatencyWindow.ElapsedMs(t.SubmittedAt) }).ToJsonArray()
             });
             foreach (var ticket in selected)
             {
@@ -754,11 +754,11 @@ public sealed class MatchmakingCoordinator(
         var current = waiting is null ? null : string.Join('\n', waiting);
         if (current == reportedWaiting) return;
         reportedWaiting = current;
-        if (waiting is { Count: > 0 }) Trace("ticketsWaiting", new
+        if (waiting is { Count: > 0 }) Trace("ticketsWaiting", new JsonObject
         {
-            tickets = waiting.Select(t => new { ticketId = t.TicketId, account = t.Account, ruleset = t.Ruleset, reason = t.Reason,
-                compatiblePlayers = t.CompatiblePlayers, targetPlayers = t.TargetPlayers,
-                attributeMismatches = t.AttributeMismatches, regionMismatches = t.RegionMismatches }).ToArray()
+            ["tickets"] = waiting.Select(t => new JsonObject { ["ticketId"] = t.TicketId, ["account"] = t.Account, ["ruleset"] = t.Ruleset, ["reason"] = t.Reason,
+                ["compatiblePlayers"] = t.CompatiblePlayers, ["targetPlayers"] = t.TargetPlayers,
+                ["attributeMismatches"] = t.AttributeMismatches, ["regionMismatches"] = t.RegionMismatches }).ToJsonArray()
         }, waiting.Sum(t => 512 + DetailedTrafficLog.SizeOf(t.Ruleset)));
     }
 
@@ -819,10 +819,10 @@ public sealed class MatchmakingCoordinator(
                 }
                 if (Stopwatch.GetElapsedTime(reported) < TimeSpan.FromSeconds(5)) continue;
                 reported = Stopwatch.GetTimestamp();
-                if (detailed is { IsEnabled: true }) Trace("matchmakingTiming", new
+                if (detailed is { IsEnabled: true }) Trace("matchmakingTiming", new JsonObject
                 {
-                    queuedTickets = queued, sessions, requestLockWait = requestLockWait.Take(), tickDelay = tickDelay.Take(),
-                    tickLockWait = tickLockWait.Take(), tickDuration = tickDuration.Take()
+                    ["queuedTickets"] = queued, ["sessions"] = sessions, ["requestLockWait"] = requestLockWait.Take().ToJson(), ["tickDelay"] = tickDelay.Take().ToJson(),
+                    ["tickLockWait"] = tickLockWait.Take().ToJson(), ["tickDuration"] = tickDuration.Take().ToJson()
                 });
             }
         }

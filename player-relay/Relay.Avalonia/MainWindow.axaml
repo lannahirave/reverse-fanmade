@@ -36,7 +36,7 @@
                   VerticalAlignment="Center"
                   SelectionChanged="OnLanguageSelectionChanged">
           <ComboBox.ItemTemplate>
-            <DataTemplate>
+            <DataTemplate x:DataType="local:ITranslation">
               <TextBlock Text="{Binding LanguageName}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>

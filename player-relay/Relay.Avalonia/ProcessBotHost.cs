@@ -1,16 +1,17 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading.Channels;
 
 namespace ReVerse.Relay.Desktop;
 
-public sealed class ProcessBotHost : IBotHost
+public sealed partial class ProcessBotHost : IBotHost
 {
     private const int Protocol = 1;
     private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(6);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly Process process;
     private readonly StreamReader output;
     private readonly StreamWriter input;
@@ -98,16 +99,16 @@ public sealed class ProcessBotHost : IBotHost
     public Task AddAsync(BotRequest request)
     {
         var (address, key) = server();
-        return SendAsync(id => new
+        return SendAsync(id => new JsonObject
         {
-            id,
-            command = "add",
-            server = address.ToString(),
-            apiKey = key,
-            passcode = request.Passcode,
-            count = request.Count,
-            skill = request.Skill.ToString(),
-            characters = request.Characters
+            ["id"] = id,
+            ["command"] = "add",
+            ["server"] = address.ToString(),
+            ["apiKey"] = key,
+            ["passcode"] = request.Passcode,
+            ["count"] = request.Count,
+            ["skill"] = request.Skill.ToString(),
+            ["characters"] = new JsonArray([.. request.Characters])
         });
     }
 
@@ -120,7 +121,7 @@ public sealed class ProcessBotHost : IBotHost
         {
             command = id;
             choices[number] = (id, character);
-            return new { id, command = "setCharacter", number, character = character.Id };
+            return new JsonObject { ["id"] = id, ["command"] = "setCharacter", ["number"] = number, ["character"] = character.Id };
         });
         _ = ForgetChoiceAsync();
 
@@ -140,9 +141,9 @@ public sealed class ProcessBotHost : IBotHost
         }
     }
 
-    public Task RemoveAsync(int number) => SendAsync(id => new { id, command = "remove", number });
+    public Task RemoveAsync(int number) => SendAsync(id => new JsonObject { ["id"] = id, ["command"] = "remove", ["number"] = number });
 
-    public Task RemoveAllAsync() => SendAsync(id => new { id, command = "removeAll" });
+    public Task RemoveAllAsync() => SendAsync(id => new JsonObject { ["id"] = id, ["command"] = "removeAll" });
 
     public async ValueTask DisposeAsync()
     {
@@ -175,7 +176,7 @@ public sealed class ProcessBotHost : IBotHost
         ? bot
         : bot with { NextCharacter = choice.Character, Character = bot.InMatch ? bot.Character : choice.Character };
 
-    private Task SendAsync(Func<int, object> command)
+    private Task SendAsync(Func<int, JsonObject> command)
     {
         var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
@@ -183,7 +184,7 @@ public sealed class ProcessBotHost : IBotHost
             if (ended || disposed)
                 return Task.CompletedTask;
             var id = ++lastCommand;
-            var line = JsonSerializer.Serialize(command(id), Json);
+            var line = command(id).ToJsonString();
             pending[id] = answer;
             commands.Writer.TryWrite(line);
         }
@@ -242,7 +243,7 @@ public sealed class ProcessBotHost : IBotHost
         Message? message;
         try
         {
-            message = JsonSerializer.Deserialize<Message>(line, Json);
+            message = JsonSerializer.Deserialize(line, BotJsonContext.Default.Message);
         }
         catch (JsonException)
         {
@@ -293,4 +294,8 @@ public sealed class ProcessBotHost : IBotHost
     private sealed record Message(string? Type, int Protocol, int MaxBots, BotCharacter[]? Characters, string[]? Skills, BotMessage[]? Bots, int Id, string? Error);
 
     private sealed record BotMessage(int Number, string Skill, string Character, string NextCharacter, string State, string Problem);
+
+    [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+    [JsonSerializable(typeof(Message))]
+    private sealed partial class BotJsonContext : JsonSerializerContext;
 }

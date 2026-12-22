@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using ReVerse.Traffic;
 
 namespace ReVerse.Capture.Signaling;
@@ -22,16 +23,16 @@ internal sealed class SignalingTiming
         droppedDeliveries = Math.Max(droppedDeliveries, deliveries.Dropped);
     }
 
-    internal object Report(string connection, SignalingSnapshot peer, double intervalMs, long received, long sent, long forwarded, bool final)
+    internal JsonObject Report(string connection, SignalingSnapshot peer, double intervalMs, long received, long sent, long forwarded, bool final)
     {
-        var report = new
+        var report = new JsonObject
         {
-            connection, session = peer.Session, account = peer.Account, intervalMs, final,
-            receivedPackets = received - previous.Received, sentPackets = sent - previous.Sent, forwardedPayloads = forwarded - previous.Forwarded,
-            retransmissions = Retransmissions, maxPendingDeliveries = MaxPendingDeliveries,
-            droppedDeliveries = droppedDeliveries - reportedDrops,
-            receive = Receive.Take(), processing = Processing.Take(), deliveryQueue = DeliveryQueue.Take(),
-            send = Send.Take(), forwardTotal = ForwardTotal.Take(), roundTrip = RoundTrip.Take()
+            ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account, ["intervalMs"] = intervalMs, ["final"] = final,
+            ["receivedPackets"] = received - previous.Received, ["sentPackets"] = sent - previous.Sent, ["forwardedPayloads"] = forwarded - previous.Forwarded,
+            ["retransmissions"] = Retransmissions, ["maxPendingDeliveries"] = MaxPendingDeliveries,
+            ["droppedDeliveries"] = droppedDeliveries - reportedDrops,
+            ["receive"] = Receive.Take().ToJson(), ["processing"] = Processing.Take().ToJson(), ["deliveryQueue"] = DeliveryQueue.Take().ToJson(),
+            ["send"] = Send.Take().ToJson(), ["forwardTotal"] = ForwardTotal.Take().ToJson(), ["roundTrip"] = RoundTrip.Take().ToJson()
         };
         Reset(received, sent, forwarded);
         return report;

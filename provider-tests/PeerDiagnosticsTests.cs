@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Text.Json;
+using ReVerse.Capture.Serialization;
 using ReVerse.Capture.Signaling;
 
 namespace Provider.Tests;
@@ -81,7 +81,7 @@ internal static class PeerDiagnosticsTests
         header[0] = 2;
         byte[] many = [.. header, .. Enumerable.Range(0, 100).SelectMany(i => new byte[] { 0, (byte)i, 0, 1, 1 })];
         Assert.That(Inspect(many) is { RecordCount: 100, ReadyRecordCount: 100, RecordsTruncated: true, Records.Length: 16 }, "bounded record output lost aggregate counts");
-        var serialized = JsonSerializer.Serialize(index);
+        var serialized = index.ToJson()!.ToJsonString();
         Assert.That(!serialized.Contains("2864434397", StringComparison.Ordinal) && !serialized.Contains("16909060", StringComparison.Ordinal), "raw nonce leaked");
         string[] allowed = ["CrcValid", "Shape", "Kind", "ControlSubtype", "ProtocolByte", "AdvertisesSecondary", "SenderNonceMatchesEnvelope",
             "DestinationNonceMatchesEnvelope", "AcknowledgedSequence", "RecordCount", "ReadyRecordCount", "IndexRecordCount", "RecordsTruncated", "Records"];

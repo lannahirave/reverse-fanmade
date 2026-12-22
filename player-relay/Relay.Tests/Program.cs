@@ -23,7 +23,7 @@ var upstreamPort = Port(); var relayPort = Port(); var tlsPort = Port();
 var player = new RelaySettings { Username = "Гравець 🎮", BackendAddress = $"http://127.0.0.1:{upstreamPort}", ServerApiKey = "  relay-test-api-key-0123456789  " };
 var accountId = Guid.NewGuid().ToString("N");
 var accountToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-Check(!System.Text.Json.JsonSerializer.Serialize(player).Contains("api-key"), "settings do not serialize the server API key");
+Check(!System.Text.Json.JsonSerializer.Serialize(player, RelaySettingsJsonContext.Default.RelaySettings).Contains("api-key"), "settings do not serialize the server API key");
 foreach (var badKey in new[] { "ключ-сервера-0123456789", "has spaces 0123456789", "short-key-12345", new string('a', 129) })
 {
     try
@@ -52,10 +52,10 @@ upstream.Run(async context =>
     { context.Response.StatusCode = 428; return; }
     if (context.Request.Path == "/relay/account/login")
     {
-        var login = await context.Request.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var login = await context.Request.ReadFromJsonAsync(TestJsonContext.Default.JsonElement);
         if (login.GetProperty("username").GetString() != player.Username || login.TryGetProperty("secretKey", out _))
         { context.Response.StatusCode = 400; return; }
-        await context.Response.WriteAsJsonAsync(new { accountId, username = player.Username, sessionToken = accountToken });
+        await context.Response.WriteAsJsonAsync(new JsonObject { ["accountId"] = accountId, ["username"] = player.Username, ["sessionToken"] = accountToken }, TestJsonContext.Default.JsonObject);
         return;
     }
     if (context.Request.Headers[RelayService.PlayerHeader] != accountId ||
@@ -258,15 +258,16 @@ Console.WriteLine("All relay transport checks passed.");
 if (args.Length == 2 && args[0] == "--backend")
 {
     var relayRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
-    var backendDll = Path.GetFullPath(args[1], relayRoot);
-    var backendRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(backendDll)!, "../../.."));
+    var backend = Path.GetFullPath(args[1], relayRoot);
+    var isLibrary = Path.GetExtension(backend) == ".dll";
+    var backendRoot = isLibrary ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(backend)!, "../../..")) : Path.GetDirectoryName(backend)!;
     var realPort = Port();
-    var info = new System.Diagnostics.ProcessStartInfo("dotnet")
+    var info = new System.Diagnostics.ProcessStartInfo(isLibrary ? "dotnet" : backend)
     {
         UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = backendRoot,
         RedirectStandardOutput = true, RedirectStandardError = true
     };
-    info.ArgumentList.Add(backendDll);
+    if (isLibrary) info.ArgumentList.Add(backend);
     const string serverKey = "real-backend-api-key-0123456789";
     info.Environment["Relay__Enabled"] = "true";
     info.Environment["Access__ApiKey"] = serverKey;

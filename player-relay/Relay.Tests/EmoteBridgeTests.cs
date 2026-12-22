@@ -57,9 +57,9 @@ internal static class EmoteBridgeTests
             if (context.Request.Path != "/relay/emote") { context.Response.StatusCode = 404; return; }
             if (HttpMethods.IsPost(context.Request.Method))
             {
-                var body = await context.Request.ReadFromJsonAsync<JsonObject>();
+                var body = await context.Request.ReadFromJsonAsync(TestJsonContext.Default.JsonObject);
                 posts.Enqueue((context.Request.Headers[RelayService.SessionHeader].ToString(), body!));
-                await context.Response.WriteAsJsonAsync(new JsonObject { ["delivered"] = 1 });
+                await context.Response.WriteAsJsonAsync(new JsonObject { ["delivered"] = 1 }, TestJsonContext.Default.JsonObject);
                 return;
             }
             queries.Enqueue(context.Request.QueryString.Value ?? "");
@@ -68,18 +68,18 @@ internal static class EmoteBridgeTests
                 await context.Response.WriteAsJsonAsync(new JsonObject
                 {
                     ["epoch"] = "e1", ["events"] = new JsonArray(new JsonObject { ["id"] = 5, ["action"] = "play", ["member"] = 1 })
-                });
+                }, TestJsonContext.Default.JsonObject);
                 return;
             }
             try
             {
                 var next = await releases.Reader.ReadAsync(context.RequestAborted).AsTask()
                     .WaitAsync(TimeSpan.FromSeconds(2), context.RequestAborted);
-                await context.Response.WriteAsJsonAsync(next);
+                await context.Response.WriteAsJsonAsync(next, TestJsonContext.Default.JsonObject);
             }
             catch (TimeoutException)
             {
-                await context.Response.WriteAsJsonAsync(new JsonObject { ["epoch"] = "e1", ["events"] = new JsonArray() });
+                await context.Response.WriteAsJsonAsync(new JsonObject { ["epoch"] = "e1", ["events"] = new JsonArray() }, TestJsonContext.Default.JsonObject);
             }
         });
         await fake.StartAsync();

@@ -51,7 +51,7 @@ public sealed partial class RelaySettings
     {
         var path = Path.Combine(DataDirectory, "settings.json");
         return File.Exists(path)
-            ? JsonSerializer.Deserialize<RelaySettings>(File.ReadAllText(path))
+            ? JsonSerializer.Deserialize(File.ReadAllText(path), RelaySettingsJsonContext.Default.RelaySettings)
                 ?? throw new RelayException(RelayErrorCode.SavedSettingsEmpty)
             : new RelaySettings();
     }
@@ -60,7 +60,7 @@ public sealed partial class RelaySettings
     {
         Directory.CreateDirectory(DataDirectory);
         var path = Path.Combine(DataDirectory, "settings.json");
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this, RelaySettingsJsonContext.Default.RelaySettings));
         File.Move(path + ".tmp", path, true);
     }
 }

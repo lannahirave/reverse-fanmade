@@ -11,9 +11,10 @@ on `127.0.0.1:5080`; the relay connects to the host through ZeroTier.
 | Backend | `ReVerse-backend-win-x64.zip` | `ReVerse-backend-linux-x64.zip` |
 | Player relay | `ReVerseRelay-win-x64.zip` | `ReVerseRelay-linux-x64.zip` |
 
-The published packages are self-contained, so a player does not need to
-install .NET. Extract the entire package before running it. Source builds
-require a .NET 10.0 SDK, version 10.0.405 or a later 10.0 release.
+The published packages are native programs, so a player does not need to
+install .NET. Extract the entire package before running it, and keep all of its
+files in the same folder. The Linux packages need glibc 2.34 or later. See
+[Build the packages](#build-the-packages) for source builds.
 
 The Avalonia relay runs on Windows and Linux. Open the **Host** tab
 for the hosting controls. Windows hosts select the folder containing
@@ -34,6 +35,40 @@ Download the current packages from the [ReVerse v0.2.0 release](https://github.c
 - Linux relay: `ReVerseRelay-linux-x64.zip`
 
 Do not run an executable directly from inside the ZIP file.
+
+When you update an older installation, copy every file from the new package over
+the old folder, not only the executable. The backend keeps its `data` and `logs`
+folders.
+
+## Build the packages
+
+Source builds require a .NET 10.0 SDK, version 10.0.405 or a later 10.0 release,
+and the native build tools of the system you build on. A Windows package is
+built on Windows and a Linux package on Linux.
+
+On Windows, install Visual Studio or its Build Tools with the **Desktop
+development with C++** workload, then run:
+
+```powershell
+.\Publish-Backend-Windows.ps1
+.\Publish-Relay-Windows.ps1
+```
+
+The packages are written to `artifacts\backend` and `artifacts\relay`.
+`.\Test-Native-Windows.ps1` builds the test suites as native programs and runs
+them.
+
+On Ubuntu 22.04 or later, run:
+
+```bash
+sudo bash tools/install-linux-build-tools.sh
+bash Publish-Linux.sh
+```
+
+The first script installs clang, the zlib headers, curl, zip and the .NET SDK. The second
+one writes `artifacts/linux-backend`, `artifacts/linux-relay` and their ZIP
+files. The packages need the glibc version of the system they were built on or
+later, so build releases on Ubuntu 22.04.
 
 ## ZeroTier network
 
@@ -101,8 +136,8 @@ The host's relay receives that URL automatically. Give it to every remote player
 
 ### Direct launcher
 
-The released Windows backend package contains `ReVerse.Capture.exe`. The relay
-app is the recommended launcher. To start it manually, open PowerShell in its
+The released Windows backend package contains `ReVerse.Capture.exe` and
+`e_sqlite3.dll`. The relay app is the recommended launcher. To start it manually, open PowerShell in its
 folder, replace the example address, and run:
 
 ```powershell
@@ -159,8 +194,8 @@ selected folder and start the backend again.
 
 ### Manual fallback
 
-The Linux backend package contains the self-contained `ReVerse.Capture`
-executable. Start it from a terminal in the extracted backend folder.
+The Linux backend package contains the `ReVerse.Capture` executable and
+`libe_sqlite3.so`. Start it from a terminal in the extracted backend folder.
 
 Replace the example address, then start the backend:
 
@@ -273,8 +308,9 @@ UDP `5070` firewall rule required for signaling.
 
 ### The host app cannot start the backend
 
-The selected backend folder must contain `ReVerse.Capture.exe` on Windows or
-`ReVerse.Capture` on Linux. Re-extract the backend ZIP if that file is missing.
+The selected backend folder must contain `ReVerse.Capture.exe` and `e_sqlite3.dll`
+on Windows, or `ReVerse.Capture` and `libe_sqlite3.so` on Linux. Re-extract the
+backend ZIP if one of them is missing.
 Open **Advanced command** to inspect the generated settings before clicking
 **Start backend**.
 

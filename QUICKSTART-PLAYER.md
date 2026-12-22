@@ -32,8 +32,8 @@ Download the package for your system and extract the complete folder:
   ./Relay.Avalonia
   ```
 
-The packages are self-contained and include the .NET runtime. No separate
-.NET installation is required.
+No .NET installation is required. Keep all files of the package in the same
+folder. The Linux package needs glibc 2.34 or later.
 
 In the relay app enter:
 

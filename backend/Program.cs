@@ -2,6 +2,7 @@ using Serilog;
 using ReVerse.Capture.Logging;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
 using ReVerse.Capture.Capturing;
 using ReVerse.Capture.Configuration;
@@ -10,6 +11,7 @@ using ReVerse.Capture.Protocol;
 using ReVerse.Capture.Persistence;
 using ReVerse.Capture.Matchmaking;
 using ReVerse.Capture.Signaling;
+using ReVerse.Capture.Serialization;
 using ReVerse.Traffic;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -143,11 +145,11 @@ try
                 if (context.Request.ContentLength > 8192) throw new BadHttpRequestException("Login request too large.", 413);
 
                 RelayLoginRequest? login;
-                try { login = await context.Request.ReadFromJsonAsync<RelayLoginRequest>(context.RequestAborted); }
+                try { login = await context.Request.ReadFromJsonAsync(WebJsonContext.Http.RelayLoginRequest, context.RequestAborted); }
                 catch (JsonException) { throw new BadHttpRequestException("Invalid login request.", 400); }
                 var accounts = context.RequestServices.GetRequiredService<RelayAccounts>();
                 var result = await Task.Run(() => accounts.Login(login?.Username), context.RequestAborted);
-                await context.Response.WriteAsJsonAsync(result);
+                await context.Response.WriteAsJsonAsync(result, WebJsonContext.Http.LoginResult);
                 Log.ForContext("UserFacing", true).ForContext("AccountId", result.AccountId)
                     .Information("Player signed in{AccountStatus:l}.", result.Created ? " with a new account" : "");
                 return;
@@ -183,7 +185,7 @@ try
         catch (BadHttpRequestException exception) when (!context.Response.HasStarted)
         {
             context.Response.StatusCode = exception.StatusCode;
-            await context.Response.WriteAsJsonAsync(new { error = exception.Message });
+            await context.Response.WriteAsJsonAsync(new JsonObject { ["error"] = exception.Message }, WebJsonContext.Http.JsonObject);
         }
     });
     app.Run(app.Services.GetRequiredService<ProtocolMiddleware>().Invoke);

@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../Relay.Core/Relay.Core.csproj" /></ItemGroup>
 </Project>

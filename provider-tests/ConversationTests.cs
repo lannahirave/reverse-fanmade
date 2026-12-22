@@ -119,7 +119,7 @@ internal static class ConversationTests
         var fields = typeof(SignalingPayloadAudit).GetProperties().Select(p => p.Name).Order().ToArray();
         Assert.That(fields.SequenceEqual(new[] { "BodyBytes", "DestinationCount", "EnvelopeValid", "Outcome", "PeerPrimary", "PrimaryLength", "SecondaryLength", "SecondaryMetadata", "Tag", "Version" }.Order()),
             "diagnostic schema contains an unreviewed field");
-        var serialized = System.Text.Json.JsonSerializer.Serialize(room.PayloadAudits);
+        var serialized = string.Concat(room.PayloadAudits.Select(audit => ReVerse.Capture.Serialization.LogJson.ToJson(audit)!.ToJsonString()));
         foreach (var key in room.Credentials.Values)
             Assert.That(!serialized.Contains(key.Secret, StringComparison.Ordinal) && !serialized.Contains(key.Psk, StringComparison.Ordinal), "diagnostics leaked credentials");
     }

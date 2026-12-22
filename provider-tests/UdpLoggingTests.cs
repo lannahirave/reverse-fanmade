@@ -20,7 +20,7 @@ internal static class UdpLoggingTests
             var bytes = Encoding.UTF8.GetBytes(new string('x', 300_000));
             using (var log = new UdpTrafficLog(folder, new() { Enabled = true, MaxQueuedBytes = 64 * 1024 * 1024 }))
             {
-                for (var i = 0; i < 22; i++) log.Record("rotation_test", sender: "alice", recipient: "bob", details: new { index = i }, bytes: bytes);
+                for (var i = 0; i < 22; i++) log.Record("rotation_test", sender: "alice", recipient: "bob", details: new JsonObject { ["index"] = i }, bytes: bytes);
                 Assert.That(log.DroppedRecords == 0, "rotation records unexpectedly dropped");
             }
             var files = Directory.GetFiles(folder, "udp-*.jsonl");

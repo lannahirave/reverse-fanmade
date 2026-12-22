@@ -53,6 +53,8 @@ public static class PortOwners
         try
         {
             await process.WaitForExitAsync(cancellation.Token);
+            while (IsListening(owner.ProcessId))
+                await Task.Delay(5, cancellation.Token);
             return true;
         }
         catch (OperationCanceledException)
@@ -60,6 +62,11 @@ public static class PortOwners
             return false;
         }
     }
+
+    private static bool IsListening(int processId) =>
+        OperatingSystem.IsWindows() &&
+        (ListenerProcessIds(AddressFamilyIPv4, 24, 8, 20).Contains(processId) ||
+         ListenerProcessIds(AddressFamilyIPv6, 56, 20, 52).Contains(processId));
 
     private static string GetProcessName(int processId)
     {
@@ -78,7 +85,7 @@ public static class PortOwners
         }
     }
 
-    private static IEnumerable<int> ListenerProcessIds(int addressFamily, int rowSize, int portOffset, int pidOffset, int[] ports)
+    private static IEnumerable<int> ListenerProcessIds(int addressFamily, int rowSize, int portOffset, int pidOffset, int[]? ports = null)
     {
         var size = 0;
         var result = GetExtendedTcpTable(IntPtr.Zero, ref size, false, addressFamily, TcpTableOwnerPidListener, 0);
@@ -101,7 +108,7 @@ public static class PortOwners
                     var row = buffer + 4 + index * rowSize;
                     var rawPort = (uint)Marshal.ReadInt32(row + portOffset);
                     var port = (int)(((rawPort & 0xFF) << 8) | ((rawPort >> 8) & 0xFF));
-                    if (ports.Contains(port))
+                    if (ports is null || ports.Contains(port))
                         found.Add(Marshal.ReadInt32(row + pidOffset));
                 }
                 return found;

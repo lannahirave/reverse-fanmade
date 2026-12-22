@@ -3,13 +3,13 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using ReVerse.Capture.Protocol;
+using ReVerse.Capture.Serialization;
 
 namespace ReVerse.Capture.Persistence;
 
 public sealed class SaveRepository
 {
     public const int MaxPayloadBytes = 8 * 1024 * 1024;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly RelayAccounts accounts;
 
     public SaveRepository(RelayAccounts accounts)
@@ -75,7 +75,7 @@ public sealed class SaveRepository
     public SaveSnapshot Put(string accountId, string slot, SaveWrite write)
     {
         ValidateSlot(slot); Validate(write);
-        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(write, Json)));
+        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(write, WebJsonContext.Default.SaveWrite)));
         using var connection = accounts.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         long? retryRevision = null;
@@ -105,7 +105,7 @@ public sealed class SaveRepository
         var revision = checked(current + 1);
         var created = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var digest = Convert.ToHexString(SHA256.HashData(write.Payload));
-        var bpJson = write.BattlePass is null ? null : JsonSerializer.Serialize(write.BattlePass, Json);
+        var bpJson = write.BattlePass is null ? null : JsonSerializer.Serialize(write.BattlePass, WebJsonContext.Default.BattlePassState);
         using (var insert = Command(connection, transaction, """
             INSERT INTO save_snapshots VALUES ($a,$s,$v,$r,$fingerprint,$payload,$digest,$build,$format,$catalogue,$clienthash,$bp,$created)
             """, ("$a", accountId), ("$s", slot), ("$v", revision), ("$r", write.RequestId),
@@ -161,6 +161,6 @@ public sealed class SaveRepository
         if (!reader.Read()) throw new BadHttpRequestException("Save not found; obtain a default save from the client.", 404);
         return new SaveSnapshot(slot, reader.GetInt64(0), reader.GetString(1), reader.GetString(2), (byte[])reader[3],
             reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7),
-            reader.IsDBNull(8) ? null : JsonSerializer.Deserialize<BattlePassState>(reader.GetString(8), Json), reader.GetInt64(9));
+            reader.IsDBNull(8) ? null : JsonSerializer.Deserialize(reader.GetString(8), WebJsonContext.Default.BattlePassState), reader.GetInt64(9));
     }
 }

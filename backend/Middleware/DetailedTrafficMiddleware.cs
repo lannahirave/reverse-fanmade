@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
 using ReVerse.Traffic;
 
@@ -35,18 +36,18 @@ public sealed class DetailedTrafficMiddleware(RequestDelegate next, DetailedTraf
         });
         var requestHeaders = context.Request.Headers.ToDictionary(p => p.Key, p =>
             p.Key.Equals(Configuration.AccessOptions.HeaderName, StringComparison.OrdinalIgnoreCase) ? ["[REDACTED]"] : p.Value.ToArray());
-        log.Write("httpRequestStart", new
+        log.Write("httpRequestStart", new JsonObject
         {
-            id,
-            method = context.Request.Method,
-            url = $"{context.Request.Scheme}://{context.Request.Host}{rawTarget}",
-            rawTarget,
-            protocol = context.Request.Protocol,
-            remoteAddress,
-            remotePort,
-            localAddress = context.Connection.LocalIpAddress?.ToString(),
-            localPort = context.Connection.LocalPort,
-            headers = requestHeaders
+            ["id"] = id,
+            ["method"] = context.Request.Method,
+            ["url"] = $"{context.Request.Scheme}://{context.Request.Host}{rawTarget}",
+            ["rawTarget"] = rawTarget,
+            ["protocol"] = context.Request.Protocol,
+            ["remoteAddress"] = remoteAddress,
+            ["remotePort"] = remotePort,
+            ["localAddress"] = context.Connection.LocalIpAddress?.ToString(),
+            ["localPort"] = context.Connection.LocalPort,
+            ["headers"] = requestHeaders.ToJson()
         }, DetailedTrafficLog.SizeOf(requestHeaders) + 2 * DetailedTrafficLog.SizeOf(rawTarget));
 
         var requestBody = context.Request.Body;
@@ -55,11 +56,11 @@ public sealed class DetailedTrafficMiddleware(RequestDelegate next, DetailedTraf
         {
             context.Request.Body = new TrafficTapStream(requestBody, onRead: bytes =>
             {
-                if (log.IsActive) log.Write("httpRequestBody", new { id, payload = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
+                if (log.IsActive) log.Write("httpRequestBody", new JsonObject { ["id"] = id, ["payload"] = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
             });
             context.Response.Body = new TrafficTapStream(responseBody, onWrite: bytes =>
             {
-                if (log.IsActive) log.Write("httpResponseBody", new { id, payload = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
+                if (log.IsActive) log.Write("httpResponseBody", new JsonObject { ["id"] = id, ["payload"] = DetailedTrafficLog.Payload(bytes) }, bytes.Length);
             });
         }
 
@@ -70,7 +71,7 @@ public sealed class DetailedTrafficMiddleware(RequestDelegate next, DetailedTraf
         catch (Exception exception)
         {
             var error = exception.ToString();
-            log.Write("httpError", new { id, error }, DetailedTrafficLog.SizeOf(error));
+            log.Write("httpError", new JsonObject { ["id"] = id, ["error"] = error }, DetailedTrafficLog.SizeOf(error));
             throw;
         }
         finally
@@ -81,20 +82,20 @@ public sealed class DetailedTrafficMiddleware(RequestDelegate next, DetailedTraf
                 context.Response.Body = responseBody;
             }
             var responseHeaders = context.Response.Headers.ToDictionary(p => p.Key, p => p.Value.ToArray());
-            log.Write("httpResponseEnd", new
+            log.Write("httpResponseEnd", new JsonObject
             {
-                id,
-                relayTraceId,
-                method = context.Request.Method,
-                path = context.Request.Path.Value,
-                isWebSocket,
-                responseStartedMs,
-                durationMs = LatencyWindow.ElapsedMs(started),
-                phasesMs = timing.Snapshot(),
-                statusCode = context.Response.StatusCode,
-                headers = responseHeaders,
-                remoteAddress,
-                remotePort
+                ["id"] = id,
+                ["relayTraceId"] = relayTraceId,
+                ["method"] = context.Request.Method,
+                ["path"] = context.Request.Path.Value,
+                ["isWebSocket"] = isWebSocket,
+                ["responseStartedMs"] = responseStartedMs,
+                ["durationMs"] = LatencyWindow.ElapsedMs(started),
+                ["phasesMs"] = timing.Snapshot().ToJson(),
+                ["statusCode"] = context.Response.StatusCode,
+                ["headers"] = responseHeaders.ToJson(),
+                ["remoteAddress"] = remoteAddress,
+                ["remotePort"] = remotePort
             }, DetailedTrafficLog.SizeOf(responseHeaders) + DetailedTrafficLog.SizeOf(context.Request.Path.Value));
         }
     }

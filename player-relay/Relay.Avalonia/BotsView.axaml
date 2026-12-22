@@ -3,7 +3,7 @@
              xmlns:local="using:ReVerse.Relay.Desktop"
              x:Class="ReVerse.Relay.Desktop.BotsView">
   <UserControl.Resources>
-    <DataTemplate x:Key="PickTemplate">
+    <DataTemplate x:Key="PickTemplate" x:DataType="local:CharacterOption">
       <ToggleButton Classes="pick" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
     </DataTemplate>
     <ItemsPanelTemplate x:Key="PickPanel">
@@ -91,7 +91,7 @@
           <TextBlock x:Name="EmptyText" Classes="helper" Margin="1,14,0,0" />
           <ItemsControl x:Name="BotList">
             <ItemsControl.ItemTemplate>
-              <DataTemplate>
+              <DataTemplate x:DataType="local:BotRow">
                 <Border BorderBrush="#39322D" BorderThickness="0,0,0,1" Padding="1,9,0,9">
                   <Grid ColumnDefinitions="18,*,164,33">
                     <Border Classes="dot" HorizontalAlignment="Left" Background="{Binding Brush}" />
@@ -102,12 +102,12 @@
                     <local:RowComboBox Grid.Column="2" Classes="row-field" ItemsSource="{Binding Characters}" SelectedItem="{Binding Choice, Mode=TwoWay}"
                               IsEnabled="{Binding CanChoose}">
                       <local:RowComboBox.SelectionBoxItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="local:CharacterOption">
                           <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                         </DataTemplate>
                       </local:RowComboBox.SelectionBoxItemTemplate>
                       <local:RowComboBox.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="local:CharacterOption">
                           <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="{Binding Name}" />
                             <TextBlock Text="{Binding Note}" Classes="helper" VerticalAlignment="Center" />

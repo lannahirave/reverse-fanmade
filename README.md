@@ -52,16 +52,18 @@ private URLs, or unsanitized logs with anyone.
 
 ## Running the packages
 
-The backend and relay packages include their .NET runtimes; no .NET installation
-is required on the target machine. The backend is published for Windows x64 and
+The backend and relay packages are native programs; no .NET installation is
+required on the target machine. Each package is a small folder: keep the library
+files next to the executable. The backend is published for Windows x64 and
 Linux x64. The relay is published for Windows x64 and Linux x64, including
-Steam Deck desktop mode. Extract the appropriate package ZIP and follow the
+Steam Deck desktop mode. The Linux packages need glibc 2.34 or later. Extract the appropriate package ZIP and follow the
 [setup guide](SETUP.md). Run `Relay.Avalonia.exe` on Windows or
 `Relay.Avalonia` on Linux. If Linux does not preserve the executable bit, run
 `chmod +x Relay.Avalonia` once. The source checkout requires a .NET 10.0 SDK,
-version 10.0.405 or a later 10.0 release.
+version 10.0.405 or a later 10.0 release, and the
+[native build tools](SETUP.md#build-the-packages) to produce the packages.
 
-The manually triggered GitHub Actions workflow builds the four self-contained
+The manually triggered GitHub Actions workflow builds the four native
 packages and attaches them to a tagged GitHub release:
 
 Download the current packages from the [ReVerse v0.2.0 release](https://github.com/lannahirave/reverse-fanmade/releases/tag/v0.2.0).

@@ -69,6 +69,10 @@ jobs:
       - name: Run desktop relay checks
         run: dotnet run --project player-relay/Relay.Avalonia.Checks/Relay.Avalonia.Checks.csproj --configuration Release --no-build
 
+      - name: Run native tests
+        shell: pwsh
+        run: ./Test-Native-Windows.ps1
+
       - name: Publish backend
         shell: pwsh
         run: ./Publish-Backend-Windows.ps1
@@ -101,37 +105,16 @@ jobs:
 
   publish-linux-artifacts:
     runs-on: ubuntu-latest
+    container: ubuntu:22.04
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
 
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v6.1.0
-        with:
-          dotnet-version: 10.0.x
+      - name: Install build tools
+        run: bash tools/install-linux-build-tools.sh
 
-      - name: Show .NET SDK
-        run: |
-          dotnet --version
-          dotnet --list-runtimes
-
-      - name: Publish Linux backend
-        run: |
-          rm -rf artifacts/backend
-          dotnet publish backend/ReVerse.Capture.csproj --disable-build-servers --configuration Release --runtime linux-x64 --self-contained true -p:UseSharedCompilation=false -p:NuGetAudit=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output artifacts/backend
-          find artifacts/backend -maxdepth 1 -type f -name '*.pdb' -delete
-          mapfile -t backend_files < <(find artifacts/backend -maxdepth 1 -type f -print)
-          mapfile -t backend_directories < <(find artifacts/backend -mindepth 1 -maxdepth 1 -type d -print)
-          if [[ "${#backend_files[@]}" -ne 1 || "${backend_files[0]}" != "artifacts/backend/ReVerse.Capture" || "${#backend_directories[@]}" -ne 0 ]]; then
-            printf 'Expected one published file named ReVerse.Capture, found:\n%s\n' "${backend_files[*]}" >&2
-            exit 1
-          fi
-
-      - name: Package Linux backend
-        run: |
-          chmod +x artifacts/backend/ReVerse.Capture
-          cd artifacts/backend
-          zip -r ../ReVerse-backend-linux-x64.zip .
+      - name: Publish and package
+        run: bash Publish-Linux.sh
 
       - name: Upload Linux backend package
         uses: actions/upload-artifact@v7.0.2
@@ -140,22 +123,6 @@ jobs:
           path: artifacts/ReVerse-backend-linux-x64.zip
           archive: false
           if-no-files-found: error
-
-      - name: Publish Linux relay
-        run: |
-          dotnet publish player-relay/Relay.Avalonia/Relay.Avalonia.csproj --configuration Release --runtime linux-x64 --self-contained true -p:NuGetAudit=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output artifacts/relay
-          find artifacts/relay -maxdepth 1 -type f -name '*.pdb' -delete
-          mapfile -t relay_files < <(find artifacts/relay -maxdepth 1 -type f -print)
-          if [[ "${#relay_files[@]}" -ne 1 || "${relay_files[0]}" != "artifacts/relay/Relay.Avalonia" ]]; then
-            printf 'Expected one published file named Relay.Avalonia, found:\n%s\n' "${relay_files[*]}" >&2
-            exit 1
-          fi
-
-      - name: Package Linux relay
-        run: |
-          chmod +x artifacts/relay/Relay.Avalonia
-          cd artifacts/relay
-          zip -r ../ReVerseRelay-linux-x64.zip .
 
       - name: Upload Linux relay package
         uses: actions/upload-artifact@v7.0.2

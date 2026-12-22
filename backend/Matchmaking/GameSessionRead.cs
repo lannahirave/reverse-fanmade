@@ -122,7 +122,7 @@ public sealed class GameSessionRead
         }
         var ids = new JsonArray();
         foreach (var id in request.Headers["X-Be-Session-Ids"].ToString().Split(',').Take(10))
-            if (Guid.TryParseExact(id.Trim(), "N", out var parsed)) ids.Add(parsed.ToString("N"));
+            if (Guid.TryParseExact(id.Trim(), "N", out var parsed)) ids.Add((JsonNode)parsed.ToString("N"));
         return new() { ["query"] = query, ["sessionIds"] = ids };
     }
 }

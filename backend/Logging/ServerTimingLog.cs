@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using ReVerse.Traffic;
 
 namespace ReVerse.Capture.Logging;
@@ -21,16 +22,16 @@ public sealed class ServerTimingLog(DetailedTrafficLog detailed) : BackgroundSer
                     var queued = Stopwatch.GetTimestamp();
                     var threadPoolDelayMs = await Task.Run(() => LatencyWindow.ElapsedMs(queued), stoppingToken);
                     var elapsedMs = LatencyWindow.ElapsedMs(previous.Timestamp, current.Timestamp);
-                    detailed.Write("serverTiming", new
+                    detailed.Write("serverTiming", new JsonObject
                     {
-                        intervalMs = elapsedMs,
-                        cpuPercent = Math.Round((current.Cpu - previous.Cpu).TotalMilliseconds / elapsedMs / Environment.ProcessorCount * 100, 1),
-                        gcPauseMs = Math.Round((current.GcPause - previous.GcPause).TotalMilliseconds, 3),
-                        gen0Collections = current.Gen0 - previous.Gen0, gen1Collections = current.Gen1 - previous.Gen1,
-                        gen2Collections = current.Gen2 - previous.Gen2, allocatedBytes = current.Allocated - previous.Allocated,
-                        threadPoolDelayMs, threadPoolThreads = ThreadPool.ThreadCount, threadPoolPending = ThreadPool.PendingWorkItemCount,
-                        lockContentions = current.Contentions - previous.Contentions,
-                        detailedLog = detailed.TakeStatus()
+                        ["intervalMs"] = elapsedMs,
+                        ["cpuPercent"] = Math.Round((current.Cpu - previous.Cpu).TotalMilliseconds / elapsedMs / Environment.ProcessorCount * 100, 1),
+                        ["gcPauseMs"] = Math.Round((current.GcPause - previous.GcPause).TotalMilliseconds, 3),
+                        ["gen0Collections"] = current.Gen0 - previous.Gen0, ["gen1Collections"] = current.Gen1 - previous.Gen1,
+                        ["gen2Collections"] = current.Gen2 - previous.Gen2, ["allocatedBytes"] = current.Allocated - previous.Allocated,
+                        ["threadPoolDelayMs"] = threadPoolDelayMs, ["threadPoolThreads"] = ThreadPool.ThreadCount, ["threadPoolPending"] = ThreadPool.PendingWorkItemCount,
+                        ["lockContentions"] = current.Contentions - previous.Contentions,
+                        ["detailedLog"] = detailed.TakeStatus()
                     });
                 }
                 previous = current;

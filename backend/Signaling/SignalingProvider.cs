@@ -3,9 +3,11 @@ using ReVerse.Capture.Logging;
 using Serilog;
 using System.Diagnostics;
 using System.Net;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Org.BouncyCastle.Tls;
 using ReVerse.Capture.Capturing;
+using ReVerse.Capture.Serialization;
 using ReVerse.Traffic;
 
 namespace ReVerse.Capture.Signaling;
@@ -19,7 +21,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
     private DtlsUdpHost? host;
     private long hostEvents;
     private long droppedAuditRecords;
-    private readonly Channel<object> audits = Channel.CreateBounded<object>(256);
+    private readonly Channel<JsonObject> audits = Channel.CreateBounded<JsonObject>(256);
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -37,13 +39,13 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     owner.Connection, owner.Session,
                     direction == "clientToBackend" ? owner.Account ?? remote.ToString() : "backend",
                     direction == "clientToBackend" ? "backend" : owner.Account ?? remote.ToString(), sending.Id,
-                    details: new { direction, wireSequence = sending.Sequence == 0 ? (ulong?)null : sending.Sequence,
-                        attempt = sending.Attempt == 0 ? (int?)null : sending.Attempt, remoteAddress = remote.Address.ToString(), remotePort = remote.Port,
-                        localAddress = options.BindAddress, localPort = options.Port }, bytes: captured, payloadKind: "datagram");
-                detailed.Write("udpDatagram", new
+                    details: new JsonObject { ["direction"] = direction, ["wireSequence"] = sending.Sequence == 0 ? (ulong?)null : sending.Sequence,
+                        ["attempt"] = sending.Attempt == 0 ? (int?)null : sending.Attempt, ["remoteAddress"] = remote.Address.ToString(), ["remotePort"] = remote.Port,
+                        ["localAddress"] = options.BindAddress, ["localPort"] = options.Port }, bytes: captured, payloadKind: "datagram");
+                detailed.Write("udpDatagram", new JsonObject
                 {
-                    direction, remoteAddress = remote.Address.ToString(), remotePort = remote.Port,
-                    localPort = options.Port, payload = new TrafficPayload(captured)
+                    ["direction"] = direction, ["remoteAddress"] = remote.Address.ToString(), ["remotePort"] = remote.Port,
+                    ["localPort"] = options.Port, ["payload"] = DetailedTrafficLog.Payload(captured)
                 }, captured.Length);
             }, connectedEndpoint: (identity, transport, token, info) =>
             {
@@ -53,9 +55,9 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
             peerEvent: (remote, stage) =>
             {
                 udp?.Record(stage, sender: remote.ToString(), recipient: "backend",
-                    details: new { remoteAddress = remote.Address.ToString(), remotePort = remote.Port, localPort = options.Port });
+                    details: new JsonObject { ["remoteAddress"] = remote.Address.ToString(), ["remotePort"] = remote.Port, ["localPort"] = options.Port });
                 if (detailed.IsActive)
-                    detailed.Write("signalingTransport", new { stage, remoteAddress = remote.Address.ToString(), remotePort = remote.Port });
+                    detailed.Write("signalingTransport", new JsonObject { ["stage"] = stage, ["remoteAddress"] = remote.Address.ToString(), ["remotePort"] = remote.Port });
             });
         await host.StartAsync(cancellationToken);
         directory.SetListening(true);
@@ -106,7 +108,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         var number = Interlocked.Increment(ref hostEvents);
 
         if (number <= 64 || number % 100 == 0)
-            Audit("transport", null, null, null, new { stage, eventCount = number });
+            Audit("transport", null, null, null, new JsonObject { ["stage"] = stage, ["eventCount"] = number });
     }
 
     private void Connected(byte[] identity, DtlsTransport transport, CancellationToken stopping, DtlsPeerInfo info)
@@ -117,28 +119,28 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         var peer = directory.Attach(identity, connection, info.Signal);
         if (peer is null)
         {
-            Audit("association_rejected", connection, null, null, new { reason = "expired_or_duplicate_identity" });
+            Audit("association_rejected", connection, null, null, new JsonObject { ["reason"] = "expired_or_duplicate_identity" });
             udp?.Record("association_rejected", connection, sender: remote?.ToString(), recipient: "backend",
-                details: new { reason = "expired_or_duplicate_identity" });
-            detailed.Write("signalingClosed", new { connection, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
-                reason = "expired_or_duplicate_identity" });
+                details: new JsonObject { ["reason"] = "expired_or_duplicate_identity" });
+            detailed.Write("signalingClosed", new JsonObject { ["connection"] = connection, ["remoteAddress"] = remote?.Address.ToString(), ["remotePort"] = remote?.Port,
+                ["reason"] = "expired_or_duplicate_identity" });
             return;
         }
         if (remote is not null) endpoints[remote.ToString()] = (connection, peer.Session, peer.Account);
         udp?.Record("association_authenticated", connection, peer.Session, peer.Account, "backend",
-            details: new { remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
-                peerNumber = peer.Number, nonce = peer.Nonce, representative = peer.Representative,
-                members = peer.Peers.Select(p => new { p.Account, p.Number, p.Nonce }).ToArray() });
+            details: new JsonObject { ["remoteAddress"] = remote?.Address.ToString(), ["remotePort"] = remote?.Port,
+                ["peerNumber"] = peer.Number, ["nonce"] = peer.Nonce, ["representative"] = peer.Representative,
+                ["members"] = peer.Peers.Select(p => new JsonObject { ["account"] = p.Account, ["number"] = p.Number, ["nonce"] = p.Nonce }).ToJsonArray() });
         var timing = new SignalingTiming();
         var milestones = new HashSet<string>(StringComparer.Ordinal);
         void Milestone(string stage)
         {
-            if (milestones.Add(stage)) detailed.Write("signalingMilestone", new { stage, connection, session = peer.Session, account = peer.Account,
-                sinceAuthenticatedMs = LatencyWindow.ElapsedMs(authenticated) });
+            if (milestones.Add(stage)) detailed.Write("signalingMilestone", new JsonObject { ["stage"] = stage, ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account,
+                ["sinceAuthenticatedMs"] = LatencyWindow.ElapsedMs(authenticated) });
         }
-        detailed.Write("signalingConnected", new { connection, session = peer.Session, account = peer.Account, number = peer.Number,
-            players = peer.Peers.Count, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port,
-            handshakeMs = Math.Round(info.HandshakeDuration.TotalMilliseconds, 3) });
+        detailed.Write("signalingConnected", new JsonObject { ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account, ["number"] = peer.Number,
+            ["players"] = peer.Peers.Count, ["remoteAddress"] = remote?.Address.ToString(), ["remotePort"] = remote?.Port,
+            ["handshakeMs"] = Math.Round(info.HandshakeDuration.TotalMilliseconds, 3) });
         var closeReason = "session_unavailable";
         var deliveries = new Dictionary<ulong, SignalingDelivery>();
         long received = 0, sent = 0, forwarded = 0;
@@ -153,19 +155,19 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
             {
                 if (++forwarded > 16 && forwarded % 100 != 0) return;
             }
-            Audit(stage, connection, peer.Session, peer.Account, new { forwarded });
+            Audit(stage, connection, peer.Session, peer.Account, new JsonObject { ["forwarded"] = forwarded });
         }, payload =>
         {
             payloadRecords++;
             if (payload.SecondaryLength > 0) secondaryPayloads++;
             if (payload.PeerPrimary is { } primary && peerSampling.Observe(primary))
                 Audit("peer_primary_observed", connection, peer.Session, peer.Account,
-                    new { payloadRecords, payload.Outcome, primary });
+                    new JsonObject { ["payloadRecords"] = payloadRecords, ["outcome"] = payload.Outcome, ["primary"] = primary.ToJson() });
 
             if (payload.Outcome != "queued" || payloadRecords <= 32 || payloadRecords % 100 == 0
                 || payload.SecondaryLength > 0 && secondaryPayloads <= 8)
                 Audit("peer_payload_observed", connection, peer.Session, peer.Account,
-                    new { payloadRecords, secondaryPayloads, payload });
+                    new JsonObject { ["payloadRecords"] = payloadRecords, ["secondaryPayloads"] = secondaryPayloads, ["payload"] = payload.ToJson() });
         }, udp);
         var buffer = new byte[transport.GetReceiveLimit()];
         long lastPacket = Stopwatch.GetTimestamp();
@@ -186,7 +188,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                 catch (IOException error)
                 {
                     udp?.Record("packet_send_failed", connection, peer.Session, origin?.SenderAccount ?? "backend",
-                        peer.Account, origin?.ForwardingId, new { packet.Sequence, packet.Attempt, reason = error.GetType().Name });
+                        peer.Account, origin?.ForwardingId, new JsonObject { ["sequence"] = packet.Sequence, ["attempt"] = packet.Attempt, ["reason"] = error.GetType().Name });
                     throw;
                 }
                 finally
@@ -195,28 +197,28 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                 }
                 udp?.Record(packet.IsRetransmission ? "packet_retransmitted" : "packet_sent", connection,
                     peer.Session, origin?.SenderAccount ?? "backend", peer.Account, origin?.ForwardingId,
-                    new { packet.Sequence, packet.Attempt, remoteAddress = remote?.Address.ToString(), remotePort = remote?.Port },
+                    new JsonObject { ["sequence"] = packet.Sequence, ["attempt"] = packet.Attempt, ["remoteAddress"] = remote?.Address.ToString(), ["remotePort"] = remote?.Port },
                     packet.Bytes, "wire_out");
                 if (packet.IsRetransmission) timing.Retransmissions++;
                 if (detailed.IsActive)
                 {
                     timing.Send.AddSince(sending);
-                    detailed.Write("signalingPlaintext", new
+                    detailed.Write("signalingPlaintext", new JsonObject
                     {
-                        direction = "backendToClient", connection, session = peer.Session, account = peer.Account,
-                        payload = DetailedTrafficLog.Payload(packet.Bytes.Span)
+                        ["direction"] = "backendToClient", ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account,
+                        ["payload"] = DetailedTrafficLog.Payload(packet.Bytes.Span)
                     }, packet.Bytes.Length);
                 }
                 sent++;
                 if (sent <= 32 || packet.IsRetransmission && packet.Attempt is 2 or 5 or 10)
                     Audit("packet_sent", connection, peer.Session, peer.Account,
-                        new { packet.Sequence, bytes = packet.Bytes.Length, packet.Attempt, wire.RetainedPacketCount });
+                        new JsonObject { ["sequence"] = packet.Sequence, ["bytes"] = packet.Bytes.Length, ["attempt"] = packet.Attempt, ["retainedPacketCount"] = wire.RetainedPacketCount });
             }
         }
         try
         {
             var backlog = false;
-            Audit("dtls_authenticated", connection, peer.Session, peer.Account, new { peer.Number });
+            Audit("dtls_authenticated", connection, peer.Session, peer.Account, new JsonObject { ["number"] = peer.Number });
             while (!stopping.IsCancellationRequested && !conversation.HasLeft && directory.IsAttached(peer.Session, peer.Account, connection))
             {
                 int length = transport.ReceivePending(buffer, 0, buffer.Length);
@@ -231,10 +233,10 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     if (active)
                     {
                         if (arrived != 0) timing.Receive.Add(Stopwatch.GetElapsedTime(arrived, processing).TotalMilliseconds);
-                        detailed.Write("signalingPlaintext", new
+                        detailed.Write("signalingPlaintext", new JsonObject
                         {
-                            direction = "clientToBackend", connection, session = peer.Session, account = peer.Account,
-                            payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
+                            ["direction"] = "clientToBackend", ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account,
+                            ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
                         }, length);
                     }
                     udp?.Record("plaintext_received", connection, peer.Session, peer.Account, "backend",
@@ -242,25 +244,25 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     received++;
                     var result = wire.Receive(buffer.AsMemory(0, length));
                     udp?.Record("packet_parsed", connection, peer.Session, peer.Account, "backend",
-                        details: new { result.Packet.Sequence, result.IsDuplicate, assembledApplications = result.Applications.Count,
-                            wire.BufferedFragmentCount, wire.BufferedBytes });
+                        details: new JsonObject { ["sequence"] = result.Packet.Sequence, ["isDuplicate"] = result.IsDuplicate, ["assembledApplications"] = result.Applications.Count,
+                            ["bufferedFragmentCount"] = wire.BufferedFragmentCount, ["bufferedBytes"] = wire.BufferedBytes });
                     if (active)
                         foreach (var roundTrip in result.RoundTrips) timing.RoundTrip.Add(roundTrip.TotalMilliseconds);
                     foreach (var sequence in result.AcknowledgedSequences)
                     {
                         deliveries.Remove(sequence, out var original);
                         udp?.Record("packet_acknowledged", connection, peer.Session, peer.Account, "backend", original?.ForwardingId,
-                            new { sequence, originalSender = original?.SenderAccount, meaning = "transport_acknowledged_not_gameplay_processed" });
+                            new JsonObject { ["sequence"] = sequence, ["originalSender"] = original?.SenderAccount, ["meaning"] = "transport_acknowledged_not_gameplay_processed" });
                     }
                     directory.Touch(peer.Session, peer.Account, connection);
                     lastPacket = Stopwatch.GetTimestamp();
                     if (received <= 64)
-                        Audit("packet_received", connection, peer.Session, peer.Account, new
+                        Audit("packet_received", connection, peer.Session, peer.Account, new JsonObject
                         {
-                            bytes = length, result.Packet.Class, result.Packet.Sequence, result.IsDuplicate,
-                            types = result.Packet.Contents.Select(c => c.Type).ToArray(),
-                            fragments = result.Packet.Contents.OfType<WireFragment>().Select(f => new { f.Descriptor, f.Offset, length = f.Data.Length, f.IsFinal }).ToArray(),
-                            applications = result.Applications.Select(a => new { a.Family, a.Operation, a.Qualifier, a.Routing, a.Auxiliary, bytes = a.Body.Length }).ToArray()
+                            ["bytes"] = length, ["class"] = result.Packet.Class, ["sequence"] = result.Packet.Sequence, ["isDuplicate"] = result.IsDuplicate,
+                            ["types"] = Convert.ToBase64String(result.Packet.Contents.Select(c => c.Type).ToArray()),
+                            ["fragments"] = result.Packet.Contents.OfType<WireFragment>().Select(f => new JsonObject { ["descriptor"] = f.Descriptor, ["offset"] = f.Offset, ["length"] = f.Data.Length, ["isFinal"] = f.IsFinal }).ToJsonArray(),
+                            ["applications"] = result.Applications.Select(a => new JsonObject { ["family"] = a.Family, ["operation"] = a.Operation, ["qualifier"] = a.Qualifier, ["routing"] = a.Routing, ["auxiliary"] = a.Auxiliary, ["bytes"] = a.Body.Length }).ToJsonArray()
                         });
                     Send(result.Outgoing);
                     foreach (var item in result.Contents.Where(c => c is WireControl or WireSettings))
@@ -273,8 +275,8 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     {
                         var forwardingId = udp is { Enabled: true } ? Guid.NewGuid().ToString("N") : null;
                         udp?.Record("application_received", connection, peer.Session, peer.Account, "backend", forwardingId,
-                            new { application.Family, application.Operation, application.Qualifier, application.Routing, application.Auxiliary,
-                                completingPacketSequence = result.Packet.Sequence }, application.Body,
+                            new JsonObject { ["family"] = application.Family, ["operation"] = application.Operation, ["qualifier"] = application.Qualifier, ["routing"] = application.Routing, ["auxiliary"] = application.Auxiliary,
+                                ["completingPacketSequence"] = result.Packet.Sequence }, application.Body,
                             application.Family == 1 ? "registration" : "bytes");
                         conversation.Application(application.Family, application.Operation, application.Qualifier, application.Body, forwardingId, arrived);
                         if (conversation.HasLeft) break;
@@ -291,7 +293,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     {
                         if (active) timing.DeliveryQueue.AddSince(item.QueuedAt);
                         udp?.Record("delivery_dequeued", connection, peer.Session, item.SenderAccount ?? "backend", peer.Account,
-                            item.ForwardingId, new { item.Family, item.Operation, item.Qualifier, item.Descriptor }, item.Body);
+                            item.ForwardingId, new JsonObject { ["family"] = item.Family, ["operation"] = item.Operation, ["qualifier"] = item.Qualifier, ["descriptor"] = item.Descriptor }, item.Body);
                         Send(wire.SendApplication(new(item.Family, item.Operation, item.Qualifier, 0, 0, item.Body), item.Descriptor), item);
                         if (active && item.ArrivedAt != 0) timing.ForwardTotal.AddSince(item.ArrivedAt);
                     }
@@ -307,7 +309,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                         timing.Reset(received, sent, forwarded);
                     }
                     Audit("traffic_summary", connection, peer.Session, peer.Account,
-                        new { received, sent, forwarded, payloadRecords, secondaryPayloads, wire.RetainedPacketCount, wire.BufferedFragmentCount, wire.BufferedBytes });
+                        new JsonObject { ["received"] = received, ["sent"] = sent, ["forwarded"] = forwarded, ["payloadRecords"] = payloadRecords, ["secondaryPayloads"] = secondaryPayloads, ["retainedPacketCount"] = wire.RetainedPacketCount, ["bufferedFragmentCount"] = wire.BufferedFragmentCount, ["bufferedBytes"] = wire.BufferedBytes });
                     lastSummary = Stopwatch.GetTimestamp();
                 }
             }
@@ -316,33 +318,33 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         catch (WireFormatException exception)
         {
             closeReason = "protocol_rejected: " + exception.Message;
-            udp?.Record("protocol_rejected", connection, peer.Session, peer.Account, "backend", details: new { reason = exception.Message });
-            Audit("protocol_rejected", connection, peer.Session, peer.Account, new { reason = exception.Message, received, sent });
+            udp?.Record("protocol_rejected", connection, peer.Session, peer.Account, "backend", details: new JsonObject { ["reason"] = exception.Message });
+            Audit("protocol_rejected", connection, peer.Session, peer.Account, new JsonObject { ["reason"] = exception.Message, ["received"] = received, ["sent"] = sent });
         }
         catch (IOException exception)
         {
             closeReason = "transport_closed";
-            udp?.Record("dtls_closed", connection, peer.Session, peer.Account, "backend", details: new { reason = exception.GetType().Name });
-            Audit("dtls_closed", connection, peer.Session, peer.Account, new { reason = exception.GetType().Name, received, sent });
+            udp?.Record("dtls_closed", connection, peer.Session, peer.Account, "backend", details: new JsonObject { ["reason"] = exception.GetType().Name });
+            Audit("dtls_closed", connection, peer.Session, peer.Account, new JsonObject { ["reason"] = exception.GetType().Name, ["received"] = received, ["sent"] = sent });
         }
         catch (Exception exception)
         {
             closeReason = exception.GetType().Name;
             udp?.Record(stopping.IsCancellationRequested ? "association_cancelled" : "association_faulted",
-                connection, peer.Session, peer.Account, "backend", details: new { reason = exception.GetType().Name });
+                connection, peer.Session, peer.Account, "backend", details: new JsonObject { ["reason"] = exception.GetType().Name });
             throw;
         }
         finally
         {
             directory.Disconnect(peer.Session, peer.Account, connection, conversation.HasLeft ? "member_left" : "connection_lost");
             detailed.Write("signalingTiming", timing.Report(connection, peer, LatencyWindow.ElapsedMs(lastSummary), received, sent, forwarded, final: true));
-            detailed.Write("signalingClosed", new { connection, session = peer.Session, account = peer.Account,
-                reason = stopping.IsCancellationRequested ? "server_stopping" : closeReason, connectedMs = LatencyWindow.ElapsedMs(authenticated),
-                received, sent, forwarded, unacknowledgedPackets = wire.RetainedPacketCount });
+            detailed.Write("signalingClosed", new JsonObject { ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account,
+                ["reason"] = stopping.IsCancellationRequested ? "server_stopping" : closeReason, ["connectedMs"] = LatencyWindow.ElapsedMs(authenticated),
+                ["received"] = received, ["sent"] = sent, ["forwarded"] = forwarded, ["unacknowledgedPackets"] = wire.RetainedPacketCount });
             udp?.Record("association_closed", connection, peer.Session, peer.Account, "backend",
-                details: new { received, sent, forwarded, cancelled = stopping.IsCancellationRequested,
-                    unacknowledgedPackets = wire.RetainedPacketCount, pendingDeliveryCorrelations = deliveries.Count });
-            Audit("association_closed", connection, peer.Session, peer.Account, new { received, sent, forwarded, payloadRecords, secondaryPayloads });
+                details: new JsonObject { ["received"] = received, ["sent"] = sent, ["forwarded"] = forwarded, ["cancelled"] = stopping.IsCancellationRequested,
+                    ["unacknowledgedPackets"] = wire.RetainedPacketCount, ["pendingDeliveryCorrelations"] = deliveries.Count });
+            Audit("association_closed", connection, peer.Session, peer.Account, new JsonObject { ["received"] = received, ["sent"] = sent, ["forwarded"] = forwarded, ["payloadRecords"] = payloadRecords, ["secondaryPayloads"] = secondaryPayloads });
         }
         if (!stopping.IsCancellationRequested && options.CloseGracePeriod > TimeSpan.Zero)
         {
@@ -357,10 +359,10 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     {
                         udp?.Record("close_grace_received", connection, peer.Session, peer.Account, "backend",
                             bytes: buffer.AsMemory(0, length), payloadKind: "wire_in");
-                        detailed.Write("signalingPlaintext", new
+                        detailed.Write("signalingPlaintext", new JsonObject
                         {
-                            direction = "clientToBackend", connection, session = peer.Session, account = peer.Account,
-                            payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
+                            ["direction"] = "clientToBackend", ["connection"] = connection, ["session"] = peer.Session, ["account"] = peer.Account,
+                            ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
                         }, length);
                     }
                 }
@@ -369,11 +371,11 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         }
     }
 
-    private void Audit(string stage, string? connection, string? session, string? account, object details)
+    private void Audit(string stage, string? connection, string? session, string? account, JsonObject details)
     {
 
-        if (!audits.Writer.TryWrite(new { type = "signaling", timestampUtc = DateTimeOffset.UtcNow,
-            stage, connection, session, account, details, droppedAuditRecords = Interlocked.Read(ref droppedAuditRecords) }))
+        if (!audits.Writer.TryWrite(new JsonObject { ["type"] = "signaling", ["timestampUtc"] = DateTimeOffset.UtcNow,
+            ["stage"] = stage, ["connection"] = connection, ["session"] = session, ["account"] = account, ["details"] = details, ["droppedAuditRecords"] = Interlocked.Read(ref droppedAuditRecords) }))
             Interlocked.Increment(ref droppedAuditRecords);
     }
 

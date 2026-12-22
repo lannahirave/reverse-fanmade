@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.Features;
 using ReVerse.Capture.Protocol;
+using ReVerse.Capture.Serialization;
 
 namespace ReVerse.Capture.Matchmaking;
 
@@ -136,11 +137,11 @@ public sealed class EmoteHub(Func<string, IReadOnlyCollection<string>?> peersOf,
             if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = 1024;
             if (context.Request.ContentLength > 1024) throw new BadHttpRequestException("Dance event too large.", 413);
             JsonObject? body;
-            try { body = await context.Request.ReadFromJsonAsync<JsonObject>(context.RequestAborted); }
+            try { body = await context.Request.ReadFromJsonAsync(WebJsonContext.Http.JsonObject, context.RequestAborted); }
             catch (JsonException) { throw new BadHttpRequestException("Invalid dance event.", 400); }
             if (body is null) throw new BadHttpRequestException("Dance event is required.", 400);
             var delivered = hub.Post(identity.AccountId, body);
-            await context.Response.WriteAsJsonAsync(new JsonObject { ["delivered"] = delivered, ["epoch"] = hub.Epoch });
+            await context.Response.WriteAsJsonAsync(new JsonObject { ["delivered"] = delivered, ["epoch"] = hub.Epoch }, WebJsonContext.Http.JsonObject);
             return;
         }
         if (HttpMethods.IsGet(context.Request.Method))
@@ -156,7 +157,7 @@ public sealed class EmoteHub(Func<string, IReadOnlyCollection<string>?> peersOf,
             JsonArray events;
             try { events = await hub.WaitAsync(identity.AccountId, after, TimeSpan.FromSeconds(waitSeconds), context.RequestAborted); }
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { return; }
-            await context.Response.WriteAsJsonAsync(new JsonObject { ["epoch"] = hub.Epoch, ["events"] = events });
+            await context.Response.WriteAsJsonAsync(new JsonObject { ["epoch"] = hub.Epoch, ["events"] = events }, WebJsonContext.Http.JsonObject);
             return;
         }
         context.Response.StatusCode = 405;

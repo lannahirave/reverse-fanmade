@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
 
 namespace ReVerse.Traffic;
@@ -25,7 +25,7 @@ public sealed class DetailedTrafficLog : IDisposable
     private long reportedDrops;
     private int disposed;
 
-    private readonly record struct Entry(DateTimeOffset TimestampUtc, string Type, object? Data, long Cost, TaskCompletionSource? Flushed = null);
+    private readonly record struct Entry(DateTimeOffset TimestampUtc, string Type, JsonObject? Data, long Cost, TaskCompletionSource? Flushed = null);
 
     public DetailedTrafficLog(string directoryPath, Func<bool>? enabledProvider = null)
     {
@@ -61,7 +61,7 @@ public sealed class DetailedTrafficLog : IDisposable
     public static int SizeOf<T>(Dictionary<string, T> headers) where T : IEnumerable<string?> =>
         headers.Sum(header => 128 + SizeOf(header.Key) + header.Value.Sum(value => 32 + SizeOf(value)));
 
-    public void Write(string type, object data, int variableBytes = 0)
+    public void Write(string type, JsonObject data, int variableBytes = 0)
     {
         if (!IsActive) return;
         var cost = RecordCost + variableBytes;
@@ -79,10 +79,10 @@ public sealed class DetailedTrafficLog : IDisposable
         await flushed.Task;
     }
 
-    public object TakeStatus() => new
+    public JsonObject TakeStatus() => new JsonObject
     {
-        pendingRecords = queue.Reader.Count, pendingBytes = Interlocked.Read(ref queuedBytes),
-        droppedRecords = Interlocked.Read(ref dropped), write = writes.Take()
+        ["pendingRecords"] = queue.Reader.Count, ["pendingBytes"] = Interlocked.Read(ref queuedBytes),
+        ["droppedRecords"] = Interlocked.Read(ref dropped), ["write"] = writes.Take().ToJson()
     };
 
     private async Task DrainAsync()
@@ -94,7 +94,7 @@ public sealed class DetailedTrafficLog : IDisposable
                 ReportDrops();
                 if (entry.Flushed is not null) continue;
                 var started = Stopwatch.GetTimestamp();
-                log.Write(JsonSerializer.Serialize(new { timestampUtc = entry.TimestampUtc, type = entry.Type, data = entry.Data }));
+                log.Write(new JsonObject { ["timestampUtc"] = entry.TimestampUtc, ["type"] = entry.Type, ["data"] = entry.Data }.ToJsonString());
                 writes.AddSince(started);
             }
             catch (Exception exception) { ReportFailure(exception); }
@@ -120,14 +120,14 @@ public sealed class DetailedTrafficLog : IDisposable
         if (total == reportedDrops) return;
         var sinceLastReport = total - reportedDrops;
         reportedDrops = total;
-        log.Write(JsonSerializer.Serialize(new
+        log.Write(new JsonObject
         {
-            timestampUtc = DateTimeOffset.UtcNow, type = "loggingGap",
-            data = new { droppedSinceLastReport = sinceLastReport, droppedTotal = total }
-        }));
+            ["timestampUtc"] = DateTimeOffset.UtcNow, ["type"] = "loggingGap",
+            ["data"] = new JsonObject { ["droppedSinceLastReport"] = sinceLastReport, ["droppedTotal"] = total }
+        }.ToJsonString());
     }
 
-    public static TrafficPayload Payload(ReadOnlySpan<byte> bytes) => new(bytes.ToArray());
+    public static JsonNode? Payload(ReadOnlySpan<byte> bytes) => new TrafficPayload(bytes.ToArray()).ToJson();
 
     public void Dispose()
     {

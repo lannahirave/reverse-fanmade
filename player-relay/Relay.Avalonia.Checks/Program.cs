@@ -48,9 +48,9 @@ var folder = Path.Combine(Path.GetTempPath(), "Backend Folder");
 var command = ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4);
 Check(command.Contains("UdpLogging__Enabled=false", StringComparison.Ordinal), "default launch explicitly disables UDP logging");
 Check(ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4, true).Contains("UdpLogging__Enabled=true", StringComparison.Ordinal), "allowed UDP logging reaches backend launch command");
-Check(!JsonSerializer.Deserialize<RelaySettings>("{}")!.BackendUdpLoggingAllowed, "existing settings do not imply UDP logging permission");
-var saved = JsonSerializer.Serialize(new RelaySettings { BackendUdpLoggingAllowed = true });
-Check(JsonSerializer.Deserialize<RelaySettings>(saved)!.BackendUdpLoggingAllowed, "UDP logging permission survives settings serialization");
+Check(!JsonSerializer.Deserialize("{}", RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "existing settings do not imply UDP logging permission");
+var saved = JsonSerializer.Serialize(new RelaySettings { BackendUdpLoggingAllowed = true }, RelaySettingsJsonContext.Default.RelaySettings);
+Check(JsonSerializer.Deserialize(saved, RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "UDP logging permission survives settings serialization");
 foreach (var language in new TranslationService().AvailableLanguages)
     Check(!string.IsNullOrWhiteSpace(language.UdpLoggingOnButton) &&
           !string.IsNullOrWhiteSpace(language.UdpLoggingOffButton) &&
@@ -100,8 +100,8 @@ catch (ArgumentOutOfRangeException)
 
 Check(command.Contains("Matchmaking__PartialMatchWaitSeconds=0", StringComparison.Ordinal), "default launch keeps exact match size");
 Check(ZeroTierHost.BuildCommand(folder, "10.205.138.26", 6, false, 15).Contains("Matchmaking__PartialMatchWaitSeconds=15", StringComparison.Ordinal), "fill wait reaches backend launch command");
-Check(JsonSerializer.Deserialize<RelaySettings>("{}")!.BackendFillWaitSeconds == 15, "fill wait defaults to 15 seconds");
-Check(JsonSerializer.Deserialize<RelaySettings>(JsonSerializer.Serialize(new RelaySettings { BackendFillWaitSeconds = 0 }))!.BackendFillWaitSeconds == 0, "fill wait survives settings serialization");
+Check(JsonSerializer.Deserialize("{}", RelaySettingsJsonContext.Default.RelaySettings)!.BackendFillWaitSeconds == 15, "fill wait defaults to 15 seconds");
+Check(JsonSerializer.Deserialize(JsonSerializer.Serialize(new RelaySettings { BackendFillWaitSeconds = 0 }, RelaySettingsJsonContext.Default.RelaySettings), RelaySettingsJsonContext.Default.RelaySettings)!.BackendFillWaitSeconds == 0, "fill wait survives settings serialization");
 foreach (var wait in new[] { -1, ZeroTierHost.MaxFillWaitSeconds + 1 })
 {
     try
@@ -159,7 +159,7 @@ if (OperatingSystem.IsWindows())
     probe.Stop();
     var holderStart = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, UseShellExecute = false };
     if (Path.GetFileNameWithoutExtension(Environment.ProcessPath!).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-        holderStart.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()!.Location);
+        holderStart.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Relay.Avalonia.Checks.dll"));
     holderStart.ArgumentList.Add("--listen");
     holderStart.ArgumentList.Add(port.ToString());
     using var holder = Process.Start(holderStart)!;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
 using ReVerse.Capture.Protocol;
+using ReVerse.Capture.Serialization;
 
 namespace ReVerse.Capture.Persistence;
 
@@ -38,7 +39,7 @@ public static class SaveEndpoints
             if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = maxJson;
             if (context.Request.ContentLength > maxJson) throw new BadHttpRequestException("Save request too large.", 413);
             SaveWrite? write;
-            try { write = await context.Request.ReadFromJsonAsync<SaveWrite>(context.RequestAborted); }
+            try { write = await context.Request.ReadFromJsonAsync(WebJsonContext.Http.SaveWrite, context.RequestAborted); }
             catch (JsonException) { throw new BadHttpRequestException("Invalid save JSON or missing required fields.", 400); }
             if (write is null) throw new BadHttpRequestException("Save body is required.", 400);
             snapshot = repository.Put(accountId, slot, write);
@@ -50,6 +51,6 @@ public static class SaveEndpoints
             return;
         }
         context.Response.Headers.ETag = $"\"{snapshot.Revision}\"";
-        await context.Response.WriteAsJsonAsync(snapshot);
+        await context.Response.WriteAsJsonAsync(snapshot, WebJsonContext.Http.SaveSnapshot);
     }
 }

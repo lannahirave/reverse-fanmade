@@ -29,8 +29,8 @@ internal static class GameJoinProtocol
         var displayName = string.IsNullOrWhiteSpace(nickname) ? account : nickname;
         return new()
         {
-            new JsonObject { ["encryptedUserId"] = account, ["service"] = "capcom", ["nickname"] = displayName },
-            new JsonObject { ["encryptedUserId"] = account, ["service"] = "steam", ["nickname"] = displayName }
+            (JsonNode)new JsonObject { ["encryptedUserId"] = account, ["service"] = "capcom", ["nickname"] = displayName },
+            (JsonNode)new JsonObject { ["encryptedUserId"] = account, ["service"] = "steam", ["nickname"] = displayName }
         };
     }
 

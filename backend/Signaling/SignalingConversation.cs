@@ -1,5 +1,7 @@
 using ReVerse.Capture.Logging;
 using System.Text;
+using System.Text.Json.Nodes;
+using ReVerse.Traffic;
 
 namespace ReVerse.Capture.Signaling;
 
@@ -141,7 +143,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         catch (WireFormatException error)
         {
             udp?.Record("forward_rejected", connection, peer.Session, peer.Account, "backend", forwardingId,
-                new { reason = error.Message, audit.DestinationCount, audit.Outcome });
+                new JsonObject { ["reason"] = error.Message, ["destinationCount"] = audit.DestinationCount, ["outcome"] = audit.Outcome });
             throw;
         }
         finally { observePayload?.Invoke(audit); }
@@ -157,7 +159,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
             audit = audit with { Outcome = "membership_unavailable_dropped" };
             stage("membership_unavailable_dropped");
             udp?.Record("forward_dropped", connection, peer.Session, peer.Account, "backend", forwardingId,
-                new { reason = "membership_unavailable" });
+                new JsonObject { ["reason"] = "membership_unavailable" });
             return;
         }
         var input = new WireReader(body, ushort.MaxValue);
@@ -206,7 +208,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
             audit = audit with { Outcome = "stale_topology_dropped" };
             stage("stale_topology_payload_dropped");
             udp?.Record("forward_dropped", connection, peer.Session, peer.Account, "backend", forwardingId,
-                new { reason = "all_destinations_retired", destinations = destinations.ToArray() });
+                new JsonObject { ["reason"] = "all_destinations_retired", ["destinations"] = destinations.Select(number => (JsonNode?)number).ToJsonArray() });
             return;
         }
         if (targets.Any(target => target.Account == current.Account || target.Nonce != destinationNonce))
@@ -222,8 +224,8 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
                 new(4, 1, 0x10, output.ToArray(), 0x42, forwardingId, current.Account) { ArrivedAt = arrivedAt }, connection);
             udp?.Record(result == DeliveryResult.Queued ? "forward_queued" : "forward_dropped", connection, peer.Session,
                 current.Account, target.Account, forwardingId,
-                new { senderNumber = current.Number, recipientNumber = target.Number, senderNonce, destinationNonce,
-                    reason = result switch
+                new JsonObject { ["senderNumber"] = current.Number, ["recipientNumber"] = target.Number, ["senderNonce"] = senderNonce, ["destinationNonce"] = destinationNonce,
+                    ["reason"] = result switch
                     {
                         DeliveryResult.Queued => "recipient_queue_accepted",
                         DeliveryResult.Dropped => "recipient_queue_full",

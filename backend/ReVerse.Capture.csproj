@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
@@ -16,17 +19,9 @@
     <PackageReference Include="SQLite" Version="3.55.0" />
   </ItemGroup>
   <ItemGroup>
-    <None Update="Start-Backend.cmd;Start-FieldTest.ps1" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
-    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
-    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
     <Content Remove="artifacts/**" />
     <None Remove="artifacts/**" />
-    <Content Update="appsettings.json;contract.json;responses.json" ExcludeFromSingleFile="false" />
-    <None Update="Start-Backend.cmd;Start-FieldTest.ps1" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings*.json;contract.json;responses.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Provider.Tests" /></ItemGroup>
 </Project>

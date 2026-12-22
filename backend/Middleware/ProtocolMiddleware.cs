@@ -6,6 +6,7 @@ using ReVerse.Capture.Capturing;
 using ReVerse.Capture.Configuration;
 using ReVerse.Capture.Protocol;
 using ReVerse.Capture.Matchmaking;
+using ReVerse.Capture.Serialization;
 using ReVerse.Traffic;
 
 namespace ReVerse.Capture.Middleware;
@@ -88,32 +89,32 @@ public sealed class ProtocolMiddleware(
         }
 
         RequestTiming.Mark(context, "responseWrite");
-        await log.WriteAsync(new
+        await log.WriteAsync(new JsonObject
         {
-            type = "httpRequest",
-            timestampUtc = receivedAt,
-            completedAtUtc = DateTimeOffset.UtcNow,
-            correlationId,
-            method = context.Request.Method,
-            path = context.Request.Path.Value,
-            rawQuery = context.Request.QueryString.Value,
-            rawTarget = context.Features.Get<IHttpRequestFeature>()?.RawTarget,
-            scheme = context.Request.Scheme,
-            host = context.Request.Host.Value,
-            protocol = context.Request.Protocol,
-            remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-            headers,
-            sensitiveHeadersRedacted = capture.RedactSensitiveHeaders,
-            body,
-            responseStatusCode = status,
-            responseSource,
-            responseContentLength = responseBytes?.Length,
-            responseBody = CaptureResponse(context, responseBytes, contentType),
-            responseBodyRedacted = context.Request.Path.StartsWithSegments("/v1/open"),
+            ["type"] = "httpRequest",
+            ["timestampUtc"] = receivedAt,
+            ["completedAtUtc"] = DateTimeOffset.UtcNow,
+            ["correlationId"] = correlationId,
+            ["method"] = context.Request.Method,
+            ["path"] = context.Request.Path.Value,
+            ["rawQuery"] = context.Request.QueryString.Value,
+            ["rawTarget"] = context.Features.Get<IHttpRequestFeature>()?.RawTarget,
+            ["scheme"] = context.Request.Scheme,
+            ["host"] = context.Request.Host.Value,
+            ["protocol"] = context.Request.Protocol,
+            ["remoteAddress"] = context.Connection.RemoteIpAddress?.ToString(),
+            ["headers"] = headers.ToJson(),
+            ["sensitiveHeadersRedacted"] = capture.RedactSensitiveHeaders,
+            ["body"] = body.ToJson(),
+            ["responseStatusCode"] = status,
+            ["responseSource"] = responseSource,
+            ["responseContentLength"] = responseBytes?.Length,
+            ["responseBody"] = CaptureResponse(context, responseBytes, contentType).ToJson(),
+            ["responseBodyRedacted"] = context.Request.Path.StartsWithSegments("/v1/open"),
 
 
-            serverResponseCompleted = responseError is null,
-            error = responseError
+            ["serverResponseCompleted"] = responseError is null,
+            ["error"] = responseError
         });
         RequestTiming.Mark(context, "requestLog");
     }
@@ -142,25 +143,25 @@ public sealed class ProtocolMiddleware(
         var receivedAt = DateTimeOffset.UtcNow;
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
-        await log.WriteAsync(new
+        await log.WriteAsync(new JsonObject
         {
-            type = "httpRequest",
-            timestampUtc = receivedAt,
-            completedAtUtc = DateTimeOffset.UtcNow,
-            correlationId,
-            method = context.Request.Method,
-            path = context.Request.Path.Value,
-            rawQuery = context.Request.QueryString.Value,
-            rawTarget = context.Features.Get<IHttpRequestFeature>()?.RawTarget,
-            scheme = context.Request.Scheme,
-            host = context.Request.Host.Value,
-            protocol = context.Request.Protocol,
-            remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-            headers = RedactedHeaders(context),
-            sensitiveHeadersRedacted = capture.RedactSensitiveHeaders,
-            body = BodyCapture.Empty,
-            responseStatusCode = StatusCodes.Status101SwitchingProtocols,
-            error = (string?)null
+            ["type"] = "httpRequest",
+            ["timestampUtc"] = receivedAt,
+            ["completedAtUtc"] = DateTimeOffset.UtcNow,
+            ["correlationId"] = correlationId,
+            ["method"] = context.Request.Method,
+            ["path"] = context.Request.Path.Value,
+            ["rawQuery"] = context.Request.QueryString.Value,
+            ["rawTarget"] = context.Features.Get<IHttpRequestFeature>()?.RawTarget,
+            ["scheme"] = context.Request.Scheme,
+            ["host"] = context.Request.Host.Value,
+            ["protocol"] = context.Request.Protocol,
+            ["remoteAddress"] = context.Connection.RemoteIpAddress?.ToString(),
+            ["headers"] = RedactedHeaders(context).ToJson(),
+            ["sensitiveHeadersRedacted"] = capture.RedactSensitiveHeaders,
+            ["body"] = BodyCapture.Empty.ToJson(),
+            ["responseStatusCode"] = StatusCodes.Status101SwitchingProtocols,
+            ["error"] = (string?)null
         });
 
         var buffer = new byte[32 * 1024];
@@ -183,23 +184,23 @@ public sealed class ProtocolMiddleware(
             while (socket.State == WebSocketState.Open)
             {
                 var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), context.RequestAborted);
-                if (detailed.IsActive) detailed.Write("webSocketFrame", new
+                if (detailed.IsActive) detailed.Write("webSocketFrame", new JsonObject
                 {
-                    id = trafficId, direction = "clientToBackend", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-                    path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
-                    closeStatus = result.CloseStatus?.ToString(), result.CloseStatusDescription,
-                    payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
+                    ["id"] = trafficId, ["direction"] = "clientToBackend", ["remoteAddress"] = context.Connection.RemoteIpAddress?.ToString(),
+                    ["path"] = context.Request.Path.Value, ["messageType"] = result.MessageType.ToString(), ["EndOfMessage"] = result.EndOfMessage,
+                    ["closeStatus"] = result.CloseStatus?.ToString(), ["CloseStatusDescription"] = result.CloseStatusDescription,
+                    ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
                 }, result.Count);
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
-                    await log.WriteAsync(new
+                    await log.WriteAsync(new JsonObject
                     {
-                        type = "webSocketClose",
-                        timestampUtc = DateTimeOffset.UtcNow,
-                        correlationId,
-                        path = context.Request.Path.Value,
-                        closeStatus = result.CloseStatus?.ToString(),
-                        closeDescription = result.CloseStatusDescription
+                        ["type"] = "webSocketClose",
+                        ["timestampUtc"] = DateTimeOffset.UtcNow,
+                        ["correlationId"] = correlationId,
+                        ["path"] = context.Request.Path.Value,
+                        ["closeStatus"] = result.CloseStatus?.ToString(),
+                        ["closeDescription"] = result.CloseStatusDescription
                     });
                     await socket.CloseOutputAsync(result.CloseStatus ?? WebSocketCloseStatus.NormalClosure,
                         result.CloseStatusDescription, context.RequestAborted);
@@ -222,19 +223,19 @@ public sealed class ProtocolMiddleware(
                     Buffer.BlockCopy(buffer, 0, commandPrefix, 0, commandPrefixLength);
                 }
 
-                await log.WriteAsync(new
+                await log.WriteAsync(new JsonObject
                 {
-                    type = "webSocketReceive",
-                    timestampUtc = DateTimeOffset.UtcNow,
-                    correlationId,
-                    path = context.Request.Path.Value,
-                    messageIndex,
-                    messageType = result.MessageType.ToString(),
-                    result.EndOfMessage,
-                    messageBytesReceived = messageBytes,
-                    messageCapturedBytes,
-                    body = BodyCapture.Create(buffer.AsSpan(0, keep).ToArray(), result.Count,
-                        forceBinary: result.MessageType == WebSocketMessageType.Binary)
+                    ["type"] = "webSocketReceive",
+                    ["timestampUtc"] = DateTimeOffset.UtcNow,
+                    ["correlationId"] = correlationId,
+                    ["path"] = context.Request.Path.Value,
+                    ["messageIndex"] = messageIndex,
+                    ["messageType"] = result.MessageType.ToString(),
+                    ["endOfMessage"] = result.EndOfMessage,
+                    ["messageBytesReceived"] = messageBytes,
+                    ["messageCapturedBytes"] = messageCapturedBytes,
+                    ["body"] = BodyCapture.Create(buffer.AsSpan(0, keep).ToArray(), result.Count,
+                        forceBinary: result.MessageType == WebSocketMessageType.Binary).ToJson()
                 });
 
                 if (result.MessageType == WebSocketMessageType.Text && result.EndOfMessage && !suppressEchoForMessage)
@@ -243,22 +244,22 @@ public sealed class ProtocolMiddleware(
 
                     await socket.SendAsync(new ArraySegment<byte>(buffer, 0, result.Count),
                         result.MessageType, result.EndOfMessage, context.RequestAborted);
-                    if (detailed.IsActive) detailed.Write("webSocketFrame", new
+                    if (detailed.IsActive) detailed.Write("webSocketFrame", new JsonObject
                     {
-                        id = trafficId, direction = "backendToClient", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-                        path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
-                        payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
+                        ["id"] = trafficId, ["direction"] = "backendToClient", ["remoteAddress"] = context.Connection.RemoteIpAddress?.ToString(),
+                        ["path"] = context.Request.Path.Value, ["messageType"] = result.MessageType.ToString(), ["EndOfMessage"] = result.EndOfMessage,
+                        ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
                     }, result.Count);
                 }
                 else if (result.MessageType == WebSocketMessageType.Binary)
                 {
                     await socket.SendAsync(new ArraySegment<byte>(buffer, 0, result.Count),
                         result.MessageType, result.EndOfMessage, context.RequestAborted);
-                    if (detailed.IsActive) detailed.Write("webSocketFrame", new
+                    if (detailed.IsActive) detailed.Write("webSocketFrame", new JsonObject
                     {
-                        id = trafficId, direction = "backendToClient", remoteAddress = context.Connection.RemoteIpAddress?.ToString(),
-                        path = context.Request.Path.Value, messageType = result.MessageType.ToString(), result.EndOfMessage,
-                        payload = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
+                        ["id"] = trafficId, ["direction"] = "backendToClient", ["remoteAddress"] = context.Connection.RemoteIpAddress?.ToString(),
+                        ["path"] = context.Request.Path.Value, ["messageType"] = result.MessageType.ToString(), ["EndOfMessage"] = result.EndOfMessage,
+                        ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, result.Count))
                     }, result.Count);
                 }
 
@@ -290,13 +291,13 @@ public sealed class ProtocolMiddleware(
         }
         catch (Exception exception) when (exception is WebSocketException or OperationCanceledException or IOException)
         {
-            await log.WriteAsync(new
+            await log.WriteAsync(new JsonObject
             {
-                type = "webSocketError",
-                timestampUtc = DateTimeOffset.UtcNow,
-                correlationId,
-                path = context.Request.Path.Value,
-                error = exception.GetType().Name
+                ["type"] = "webSocketError",
+                ["timestampUtc"] = DateTimeOffset.UtcNow,
+                ["correlationId"] = correlationId,
+                ["path"] = context.Request.Path.Value,
+                ["error"] = exception.GetType().Name
             });
         }
     }
@@ -329,12 +330,12 @@ public sealed class ProtocolMiddleware(
         return (capture.ResponseStatusCode, capture.ResponseContentType, null, "fallback");
     }
 
-    private Dictionary<string, string[]> RedactedHeaders(HttpContext context) =>
+    private Dictionary<string, string?[]> RedactedHeaders(HttpContext context) =>
         context.Request.Headers.ToDictionary(
             pair => pair.Key,
             pair => capture.RedactSensitiveHeaders && CaptureOptions.IsSensitiveHeader(pair.Key)
-                ? new[] { "[REDACTED]" }
-                : pair.Value.Select(value => value ?? "").ToArray(),
+                ? ["[REDACTED]"]
+                : pair.Value.Select(string? (value) => value ?? "").ToArray(),
             StringComparer.OrdinalIgnoreCase);
 
 
@@ -388,31 +389,31 @@ public sealed class ProtocolMiddleware(
         {
             await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text,
                 endOfMessage: true, cancellationToken);
-            if (detailed.IsActive) detailed.Write("webSocketFrame", new
+            if (detailed.IsActive) detailed.Write("webSocketFrame", new JsonObject
             {
-                id = trafficId, direction = "backendToClient", messageType = "Text", endOfMessage = true,
-                payload = DetailedTrafficLog.Payload(bytes)
+                ["id"] = trafficId, ["direction"] = "backendToClient", ["messageType"] = "Text", ["endOfMessage"] = true,
+                ["payload"] = DetailedTrafficLog.Payload(bytes)
             }, bytes.Length);
-            await log.WriteAsync(new
+            await log.WriteAsync(new JsonObject
             {
-                type = "webSocketSend",
-                timestampUtc = DateTimeOffset.UtcNow,
-                correlationId,
-                path = (string?)null,
-                messageType = "Text",
-                endOfMessage = true,
-                body = BodyCapture.Create(bytes, bytes.Length)
+                ["type"] = "webSocketSend",
+                ["timestampUtc"] = DateTimeOffset.UtcNow,
+                ["correlationId"] = correlationId,
+                ["path"] = (string?)null,
+                ["messageType"] = "Text",
+                ["endOfMessage"] = true,
+                ["body"] = BodyCapture.Create(bytes, bytes.Length).ToJson()
             });
         }
         catch (Exception exception) when (exception is WebSocketException or OperationCanceledException or IOException)
         {
-            await log.WriteAsync(new
+            await log.WriteAsync(new JsonObject
             {
-                type = "webSocketError",
-                timestampUtc = DateTimeOffset.UtcNow,
-                correlationId,
-                path = (string?)null,
-                error = exception.GetType().Name
+                ["type"] = "webSocketError",
+                ["timestampUtc"] = DateTimeOffset.UtcNow,
+                ["correlationId"] = correlationId,
+                ["path"] = (string?)null,
+                ["error"] = exception.GetType().Name
             });
         }
     }

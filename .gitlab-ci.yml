@@ -7,8 +7,9 @@
 #   PRERELEASE    optional, "true" marks the notes as a pre-release
 #
 # Runner requirements:
-#   - a Windows runner tagged "windows" with the .NET 10 SDK installed and the
-#     PowerShell shell (the default for Windows runners)
+#   - a Windows runner tagged "windows" with the .NET 10 SDK installed, Visual
+#     Studio or its Build Tools with the "Desktop development with C++" workload,
+#     and the PowerShell shell (the default for Windows runners)
 #   - a Linux Docker runner for the packaging and release jobs
 #
 # Set RELEASE_CLI_IMAGE as a project variable to a mirror of
@@ -83,6 +84,7 @@ build-windows:
       Invoke-Step 'Run provider tests' { dotnet run --project provider-tests/Provider.Tests.csproj --configuration Release --no-build }
       Invoke-Step 'Run signaling tests' { dotnet run --project signaling-tests/Signaling.Tests.csproj --configuration Release --no-build }
       Invoke-Step 'Run desktop relay checks' { dotnet run --project player-relay/Relay.Avalonia.Checks/Relay.Avalonia.Checks.csproj --configuration Release --no-build }
+      Invoke-Step 'Run native tests' { & ./Test-Native-Windows.ps1 }
       Invoke-Step 'Publish backend' { & ./Publish-Backend-Windows.ps1 }
       Invoke-Step 'Publish Windows relay' { & ./Publish-Relay-Windows.ps1 }
       Invoke-Step 'Package backend' { Compress-Archive -Path artifacts/backend/* -DestinationPath artifacts/ReVerse-backend-win-x64.zip -Force }
@@ -96,42 +98,11 @@ build-windows:
 
 publish-linux:
   stage: build
-  image: mcr.microsoft.com/dotnet/sdk:10.0
+  image: ubuntu:22.04
   timeout: 1 hour
-  before_script:
-    - apt-get update
-    - apt-get install --yes --no-install-recommends zip
   script:
-    - |
-      set -euo pipefail
-
-      dotnet --version
-      dotnet --list-runtimes
-
-      rm -rf artifacts/backend
-      dotnet publish backend/ReVerse.Capture.csproj --disable-build-servers --configuration Release --runtime linux-x64 --self-contained true -p:UseSharedCompilation=false -p:NuGetAudit=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output artifacts/backend
-      find artifacts/backend -maxdepth 1 -type f -name '*.pdb' -delete
-      mapfile -t backend_files < <(find artifacts/backend -maxdepth 1 -type f -print)
-      mapfile -t backend_directories < <(find artifacts/backend -mindepth 1 -maxdepth 1 -type d -print)
-      if [[ "${#backend_files[@]}" -ne 1 || "${backend_files[0]}" != "artifacts/backend/ReVerse.Capture" || "${#backend_directories[@]}" -ne 0 ]]; then
-        printf 'Expected one published file named ReVerse.Capture, found:\n%s\n' "${backend_files[*]}" >&2
-        exit 1
-      fi
-      chmod +x artifacts/backend/ReVerse.Capture
-      (cd artifacts/backend && zip -r ../ReVerse-backend-linux-x64.zip .)
-    - |
-      set -euo pipefail
-
-      rm -rf artifacts/relay
-      dotnet publish player-relay/Relay.Avalonia/Relay.Avalonia.csproj --configuration Release --runtime linux-x64 --self-contained true -p:NuGetAudit=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output artifacts/relay
-      find artifacts/relay -maxdepth 1 -type f -name '*.pdb' -delete
-      mapfile -t relay_files < <(find artifacts/relay -maxdepth 1 -type f -print)
-      if [[ "${#relay_files[@]}" -ne 1 || "${relay_files[0]}" != "artifacts/relay/Relay.Avalonia" ]]; then
-        printf 'Expected one published file named Relay.Avalonia, found:\n%s\n' "${relay_files[*]}" >&2
-        exit 1
-      fi
-      chmod +x artifacts/relay/Relay.Avalonia
-      (cd artifacts/relay && zip -r ../ReVerseRelay-linux-x64.zip .)
+    - bash tools/install-linux-build-tools.sh
+    - bash Publish-Linux.sh
   artifacts:
     name: ReVerse-linux-x64-$CI_COMMIT_SHORT_SHA
     paths:

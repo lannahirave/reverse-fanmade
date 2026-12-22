@@ -29,7 +29,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                 if (connections.TryGetValue(account, out var peers))
                     foreach (var peer in peers) peer.Publish(type, data);
                 else if (detailed.IsActive)
-                    detailed.Write("notificationUndelivered", new { account, dataType = type });
+                    detailed.Write("notificationUndelivered", new JsonObject { ["account"] = account, ["dataType"] = type });
     }
 
     public async Task RunAsync(HttpContext context, string account, Action disconnected)
@@ -57,10 +57,10 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                     message.Write(buffer, 0, result.Count);
                 } while (!result.EndOfMessage);
                 var bytes = message.ToArray();
-                if (detailed.IsActive) detailed.Write("webSocketMessage", new
+                if (detailed.IsActive) detailed.Write("webSocketMessage", new JsonObject
                 {
-                    id = trafficId, direction = "clientToBackend", account, remoteAddress,
-                    payload = DetailedTrafficLog.Payload(bytes)
+                    ["id"] = trafficId, ["direction"] = "clientToBackend", ["account"] = account, ["remoteAddress"] = remoteAddress,
+                    ["payload"] = DetailedTrafficLog.Payload(bytes)
                 }, bytes.Length);
                 var command = JsonNode.Parse(bytes) as JsonObject
                     ?? throw new InvalidDataException("Invalid command.");
@@ -72,7 +72,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                         throw new InvalidDataException("Notification session belongs to another account.");
                 }
 
-                await log.WriteAsync(new { type = "matchmakingCommand", timestampUtc = DateTimeOffset.UtcNow, account, command = name });
+                await log.WriteAsync(new JsonObject { ["type"] = "matchmakingCommand", ["timestampUtc"] = DateTimeOffset.UtcNow, ["account"] = account, ["command"] = name });
                 lock (gate)
                 {
                     if (name == "session_assign")
@@ -83,7 +83,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                             if (!connections.TryGetValue(account, out var peers)) connections[account] = peers = [];
                             peers.Add(peer);
                             assigned = true;
-                            detailed.Write("notificationReady", new { id = trafficId, account, sinceConnectedMs = LatencyWindow.ElapsedMs(connected) });
+                            detailed.Write("notificationReady", new JsonObject { ["id"] = trafficId, ["account"] = account, ["sinceConnectedMs"] = LatencyWindow.ElapsedMs(connected) });
                             Log.ForContext("UserFacing", true).ForContext("AccountId", account)
                                 .Information("Player notification connection is ready.");
                         }
@@ -97,7 +97,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or IOException or JsonException or InvalidOperationException or BadHttpRequestException or FormatException)
         {
-            await log.WriteAsync(new { type = "matchmakingSocketClosed", timestampUtc = DateTimeOffset.UtcNow, account, reason = ex.GetType().Name });
+            await log.WriteAsync(new JsonObject { ["type"] = "matchmakingSocketClosed", ["timestampUtc"] = DateTimeOffset.UtcNow, ["account"] = account, ["reason"] = ex.GetType().Name });
         }
         finally
         {
@@ -110,10 +110,10 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                 }
             }
             peer.Stop.Cancel();
-            detailed.Write("notificationClosed", new
+            detailed.Write("notificationClosed", new JsonObject
             {
-                id = trafficId, account, assigned, connectedMs = LatencyWindow.ElapsedMs(connected),
-                queueOverflowed = peer.Overflowed, undelivered = peer.Out.Reader.Count
+                ["id"] = trafficId, ["account"] = account, ["assigned"] = assigned, ["connectedMs"] = LatencyWindow.ElapsedMs(connected),
+                ["queueOverflowed"] = peer.Overflowed, ["undelivered"] = peer.Out.Reader.Count
             });
             try { await writer; }
             finally
@@ -141,14 +141,14 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
                 var bytes = System.Text.Encoding.UTF8.GetBytes(json);
                 var sending = Stopwatch.GetTimestamp();
                 await socket.SendAsync(bytes, WebSocketMessageType.Text, true, peer.Stop.Token);
-                if (detailed.IsActive) detailed.Write("webSocketMessage", new
+                if (detailed.IsActive) detailed.Write("webSocketMessage", new JsonObject
                 {
-                    id = trafficId, direction = "backendToClient", account, remoteAddress,
-                    dataType = message.Type, sequence = message.Sequence, queueMs, sendMs = LatencyWindow.ElapsedMs(sending),
-                    pendingMessages = peer.Out.Reader.Count,
-                    payload = DetailedTrafficLog.Payload(bytes)
+                    ["id"] = trafficId, ["direction"] = "backendToClient", ["account"] = account, ["remoteAddress"] = remoteAddress,
+                    ["dataType"] = message.Type, ["sequence"] = message.Sequence, ["queueMs"] = queueMs, ["sendMs"] = LatencyWindow.ElapsedMs(sending),
+                    ["pendingMessages"] = peer.Out.Reader.Count,
+                    ["payload"] = DetailedTrafficLog.Payload(bytes)
                 }, bytes.Length);
-                await log.WriteAsync(new { type = "matchmakingNotification", timestampUtc = DateTimeOffset.UtcNow, account, body = ProtocolAudit.Redact(JsonNode.Parse(json)) });
+                await log.WriteAsync(new JsonObject { ["type"] = "matchmakingNotification", ["timestampUtc"] = DateTimeOffset.UtcNow, ["account"] = account, ["body"] = ProtocolAudit.Redact(JsonNode.Parse(json)) });
             }
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or IOException)
@@ -177,7 +177,7 @@ public sealed class NotificationHub(RequestLog log, GameState state, DetailedTra
             Stop.Cancel();
         }
 
-        public void Ack(string command) => Enqueue(JsonSerializer.Serialize(new { dataFormatType = "CMD_RESPONSE", command }), command);
+        public void Ack(string command) => Enqueue(new JsonObject { ["dataFormatType"] = "CMD_RESPONSE", ["command"] = command }.ToJsonString(), command);
 
         public void Publish(string type, JsonObject body)
         {
