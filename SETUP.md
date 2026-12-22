@@ -79,13 +79,31 @@ way:
 
 | Way | Address to give to players |
 | --- | --- |
-| A VPN such as ZeroTier or Tailscale, joined by every player | The host's address in that VPN, often `10.x.x.x` or `100.x.x.x` |
+| A VPN app that connects your group, such as ZeroTier, Tailscale, Radmin VPN or Hamachi | The host's address in that VPN |
 | The same home network | The host's address in that network, often `192.168.x.x` |
 | Port forwarding in the host's router | The public IP address or a host name that points to it |
 | A rented server | See [Run a server](DEPLOY.md) |
 
-For ZeroTier, create one private network, give every player the network ID and
-authorize every member in the ZeroTier controller.
+The relay app recognizes these VPN apps and shows their name next to the
+address:
+
+| App | Systems | How players join |
+| --- | --- | --- |
+| ZeroTier | Windows, Linux, Steam Deck | Send the network ID and authorize every member in the ZeroTier controller |
+| Tailscale | Windows, Linux, Steam Deck | Invite the players to your tailnet, or share the host's computer with them |
+| Radmin VPN | Windows | Send the network name and password |
+| Hamachi | Windows, Linux | Send the network ID and password |
+| NetBird | Windows, Linux | Invite the players to your network |
+| EasyTier | Windows, Linux | Send the network name, secret and server |
+| SoftEther VPN | Windows, Linux | Send the server address, virtual hub and account |
+
+Netmaker, Nebula, WireGuard and OpenVPN networks are found as well. Any other VPN
+works too: enter the host's address in it by hand. Everyone in the group must
+use the same app and network.
+
+VPN services that only hide your address on the internet, such as NordVPN or
+Proton VPN, do not connect players to each other. Turn them off on the host's
+computer when players cannot connect.
 
 For port forwarding, forward TCP `6080` and UDP `5070` to the host's computer.
 This does not work when the internet provider shares one public address between

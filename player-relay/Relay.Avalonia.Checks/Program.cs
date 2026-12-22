@@ -36,13 +36,41 @@ foreach (var bad in new[] { null, "", "localhost", "127.0.0.1", "0.0.0.0", "169.
         Check(true, $"unusable host address refused: {bad ?? "null"}");
     }
 }
-foreach (var (address, adapter, gateway, reach) in new[]
+foreach (var (address, adapter, description, gateway, name, reach) in new[]
          {
-             ("10.205.138.26", "ZeroTier One [154a350c8623f717]", false, AddressReach.Vpn), ("100.101.102.103", "Tailscale", false, AddressReach.Vpn),
-             ("192.168.1.20", "Ethernet", true, AddressReach.LocalNetwork), ("172.31.4.5", "Wi-Fi", true, AddressReach.LocalNetwork),
-             ("172.26.112.1", "vEthernet (WSL)", false, AddressReach.ThisComputer), ("203.0.113.5", "Ethernet", true, AddressReach.Internet)
+             ("10.205.138.26", "ZeroTier One [154a350c8623f717]", "ZeroTier Virtual Port", false, "ZeroTier", AddressReach.Vpn),
+             ("10.147.17.5", "ztabcdef12", "", false, "ZeroTier", AddressReach.Vpn),
+             ("100.101.102.103", "Tailscale", "Tailscale Tunnel", false, "Tailscale", AddressReach.Vpn),
+             ("100.101.102.103", "tailscale0", "", false, "Tailscale", AddressReach.Vpn),
+             ("26.14.15.16", "Radmin VPN", "Famatech Radmin VPN Ethernet Adapter", true, "Radmin VPN", AddressReach.Vpn),
+             ("26.14.15.16", "Ethernet 3", "Famatech Radmin VPN Ethernet Adapter", true, "Radmin VPN", AddressReach.Vpn),
+             ("26.14.15.16", "Ethernet 3", "", true, "Ethernet 3", AddressReach.Vpn),
+             ("25.4.5.6", "Hamachi", "LogMeIn Hamachi Virtual Ethernet Adapter", true, "Hamachi", AddressReach.Vpn),
+             ("25.4.5.6", "ham0", "", false, "Hamachi", AddressReach.Vpn),
+             ("100.90.1.2", "wt0", "WireGuard Tunnel", false, "NetBird", AddressReach.Vpn),
+             ("10.126.126.1", "et_1a2b", "", false, "EasyTier", AddressReach.Vpn),
+             ("192.168.30.10", "VPN - VPN Client", "VPN Client Adapter - VPN", true, "SoftEther VPN", AddressReach.Vpn),
+             ("192.168.30.10", "vpn_vpn", "", false, "SoftEther VPN", AddressReach.Vpn),
+             ("10.8.0.2", "Local Area Connection", "TAP-Windows Adapter V9", false, "Local Area Connection", AddressReach.Vpn),
+             ("10.66.0.2", "wg0", "", false, "wg0", AddressReach.Vpn),
+             ("10.5.0.2", "NordLynx", "NordLynx Tunnel", false, "NordLynx", AddressReach.ThisComputer),
+             ("100.70.1.2", "NordLynx", "NordLynx Tunnel", false, "NordLynx", AddressReach.Vpn),
+             ("10.2.0.2", "ProtonVPN", "WireGuard Tunnel", false, "ProtonVPN", AddressReach.ThisComputer),
+             ("192.168.1.20", "Ethernet", "Realtek PCIe GbE Family Controller", true, "Ethernet", AddressReach.LocalNetwork),
+             ("172.31.4.5", "Wi-Fi", "", true, "Wi-Fi", AddressReach.LocalNetwork),
+             ("172.26.112.1", "vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter", false, "vEthernet (WSL)", AddressReach.ThisComputer),
+             ("203.0.113.5", "Ethernet", "", true, "Ethernet", AddressReach.Internet)
          })
-    Check(HostAddress.ReachOf(address, adapter, "", gateway) == reach, $"{address} on {adapter} is {reach}");
+    Check(HostAddress.Describe(address, adapter, description, gateway) == new HostAddress(address, name, reach), $"{address} on {adapter} ({description}) is {name}, {reach}");
+Check(HostAddress.Describe("10.9.0.2", "Friends", "", false, true).Reach == AddressReach.Vpn, "an unknown tunnel with a private address is a VPN");
+Check(HostAddress.Describe("203.0.113.9", "Provider", "", true, true).Reach == AddressReach.Internet, "a dial-up connection with a public address is the internet");
+var arranged = HostAddress.Arrange(
+[
+    new("172.26.112.1", "vEthernet (WSL)", AddressReach.ThisComputer), new("192.168.1.20", "Ethernet", AddressReach.LocalNetwork),
+    new("10.8.0.2", "wg0", AddressReach.Vpn), new("25.4.5.6", "Hamachi", AddressReach.Vpn), new("100.101.102.103", "Tailscale", AddressReach.Vpn)
+]);
+Check(string.Join(", ", arranged.Select(address => address.Adapter)) == "Tailscale, Hamachi, wg0, Ethernet", "known VPN apps come first and useless addresses are left out");
+Check(HostAddress.Arrange([new("10.5.0.2", "NordLynx", AddressReach.ThisComputer)]).Count == 1, "the only address is always offered");
 var addresses = await HostAddress.DetectAsync();
 Check(addresses.Select(address => address.Reach).SequenceEqual(addresses.Select(address => address.Reach).Order()), $"addresses of this computer are listed, VPN first: {addresses.Count}");
 Check(addresses.All(address => HostAddress.ListenUrl(address.Address) == HostAddress.PlayerUrl(address.Address)), "the backend listens on the chosen address of this computer");

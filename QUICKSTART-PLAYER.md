@@ -7,7 +7,7 @@ Download the relay package from the [ReVerse v0.2.0 release](https://github.com/
 
 ## 1. Get the connection details
 
-If your group uses a VPN such as ZeroTier or Tailscale, install it, join the
+If your group uses a VPN such as ZeroTier, Tailscale, Radmin VPN or Hamachi, install it, join the
 host's network and wait until the host authorizes you. Skip this if the host runs
 a server on the internet.
 

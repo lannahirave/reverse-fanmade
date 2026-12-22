@@ -26,7 +26,7 @@ relay connects to the host over a VPN, a home network or the internet.
 HOST SETUP
 
 1. Make sure that every player can reach your computer, for example with a VPN
-   such as ZeroTier or Tailscale that everyone joins.
+   such as ZeroTier, Tailscale, Radmin VPN or Hamachi that everyone joins.
 2. On the host firewall, allow TCP port 6080 and UDP port 5070.
 3. Extract both the backend and relay packages.
 4. Start Relay.Avalonia.exe on Windows or Relay.Avalonia on Linux/Steam Deck.

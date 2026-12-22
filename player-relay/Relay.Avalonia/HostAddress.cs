@@ -16,9 +16,22 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
 {
     private const int BackendPort = 6080;
     private static readonly TimeSpan DetectionTimeout = TimeSpan.FromSeconds(5);
-    private static readonly string[] VpnNames =
-        ["ZeroTier", "Tailscale", "Radmin", "Hamachi", "WireGuard", "OpenVPN", "NetBird", "Nebula", "TAP-Windows"];
-    private static readonly string[] VpnPrefixes = ["zt", "wg", "tailscale", "tun", "tap", "ham", "wt"];
+    private static readonly VpnApp[] SharedVpns =
+    [
+        new("ZeroTier", ["ZeroTier"], "zt"),
+        new("Tailscale", ["Tailscale"], "tailscale"),
+        new("Radmin VPN", ["Radmin"], null),
+        new("Hamachi", ["Hamachi"], "ham"),
+        new("NetBird", ["NetBird"], "wt"),
+        new("EasyTier", ["EasyTier"], "et_"),
+        new("SoftEther VPN", ["SoftEther", "VPN Client Adapter - ", " - VPN Client"], "vpn_"),
+        new("Netmaker", ["Netmaker"], "netmaker"),
+        new("Nebula", ["Nebula"], "nebula")
+    ];
+    private static readonly string[] InternetVpns =
+        ["NordLynx", "NordVPN", "ProtonVPN", "Proton VPN", "Mullvad", "Surfshark", "ExpressVPN", "CyberGhost", "Windscribe", "Private Internet Access", "Cloudflare"];
+    private static readonly string[] OtherVpns = ["WireGuard", "OpenVPN", "TAP-Windows", "Wintun"];
+    private static readonly string[] OtherVpnPrefixes = ["wg", "tun", "tap"];
 
     public static async Task<IReadOnlyList<HostAddress>> DetectAsync(CancellationToken cancellationToken = default)
     {
@@ -32,17 +45,30 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
         }
     }
 
-    public static AddressReach ReachOf(string address, string adapter, string description, bool hasGateway)
+    public static HostAddress Describe(string address, string adapter, string description, bool hasGateway, bool isTunnel = false)
     {
-        if (VpnNames.Any(name => adapter.Contains(name, StringComparison.OrdinalIgnoreCase) || description.Contains(name, StringComparison.OrdinalIgnoreCase))
-            || !OperatingSystem.IsWindows() && VpnPrefixes.Any(prefix => adapter.StartsWith(prefix, StringComparison.Ordinal)))
-            return AddressReach.Vpn;
         var parts = IPAddress.Parse(address).GetAddressBytes();
-        var isPrivate = parts[0] == 10 || parts[0] == 172 && parts[1] is >= 16 and < 32 || parts[0] == 192 && parts[1] == 168
-            || parts[0] == 100 && parts[1] is >= 64 and < 128;
+        var isShared = parts[0] == 100 && parts[1] is >= 64 and < 128;
+        var name = adapter.Split(" [")[0];
+        if (SharedVpns.FirstOrDefault(app => app.Matches(adapter, description)) is { } known)
+            return new(address, known.Name, AddressReach.Vpn);
+        if (parts[0] is 25 or 26)
+            return new(address, name, AddressReach.Vpn);
+        if (Mentions(InternetVpns, adapter, description))
+            return new(address, name, isShared ? AddressReach.Vpn : AddressReach.ThisComputer);
+        var isPrivate = isShared || parts[0] == 10 || parts[0] == 172 && parts[1] is >= 16 and < 32 || parts[0] == 192 && parts[1] == 168;
         if (!isPrivate)
-            return AddressReach.Internet;
-        return hasGateway ? AddressReach.LocalNetwork : AddressReach.ThisComputer;
+            return new(address, name, AddressReach.Internet);
+        if (isTunnel || Mentions(OtherVpns, adapter, description) || HasPrefix(adapter, OtherVpnPrefixes))
+            return new(address, name, AddressReach.Vpn);
+        return new(address, name, hasGateway ? AddressReach.LocalNetwork : AddressReach.ThisComputer);
+    }
+
+    public static IReadOnlyList<HostAddress> Arrange(IEnumerable<HostAddress> found)
+    {
+        var all = found.ToArray();
+        var useful = all.Where(address => address.Reach != AddressReach.ThisComputer).ToArray();
+        return [.. (useful.Length > 0 ? useful : all).OrderBy(address => address.Reach).ThenBy(VpnOrder)];
     }
 
     public static string Validate(string? address)
@@ -66,7 +92,7 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
         return $"http://{(IsOfThisComputer(host) ? host : "0.0.0.0")}:{BackendPort}";
     }
 
-    private static HostAddress[] Detect()
+    private static IReadOnlyList<HostAddress> Detect()
     {
         var found = new List<HostAddress>();
         foreach (var adapter in ActiveAdapters())
@@ -77,21 +103,28 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
                 var hasGateway = properties.GatewayAddresses.Any(gateway =>
                     gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any));
                 foreach (var address in properties.UnicastAddresses.Select(unicast => unicast.Address).Where(IsUsable))
-                    found.Add(new HostAddress(address.ToString(), adapter.Name.Split(" [")[0], ReachOf(address.ToString(), adapter.Name, adapter.Description, hasGateway)));
+                    found.Add(Describe(address.ToString(), adapter.Name, adapter.Description, hasGateway,
+                        adapter.NetworkInterfaceType is NetworkInterfaceType.Tunnel or NetworkInterfaceType.Ppp));
             }
             catch (NetworkInformationException)
             {
             }
         }
-        var useful = found.Where(address => address.Reach != AddressReach.ThisComputer).ToArray();
-        return [.. (useful.Length > 0 ? useful : [.. found]).OrderBy(address => address.Reach).ThenBy(VpnOrder)];
+        return Arrange(found);
     }
 
     private static int VpnOrder(HostAddress address)
     {
-        var order = Array.FindIndex(VpnNames, name => address.Adapter.Contains(name, StringComparison.OrdinalIgnoreCase));
-        return order < 0 ? VpnNames.Length : order;
+        var order = Array.FindIndex(SharedVpns, app => app.Name == address.Adapter);
+        return order < 0 ? SharedVpns.Length : order;
     }
+
+    private static bool Mentions(string[] names, string adapter, string description) =>
+        names.Any(name => adapter.Contains(name, StringComparison.OrdinalIgnoreCase) || description.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+    private static bool HasPrefix(string adapter, params string[] prefixes) =>
+        prefixes.Any(prefix => adapter.StartsWith(prefix, StringComparison.Ordinal) && adapter.Length > prefix.Length
+            && !adapter.Contains(' '));
 
     private static bool IsOfThisComputer(string host)
     {
@@ -117,5 +150,11 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
             return false;
         var parts = address.GetAddressBytes();
         return parts[0] is > 0 and < 224 && !(parts[0] == 169 && parts[1] == 254);
+    }
+
+    private sealed record VpnApp(string Name, string[] Keywords, string? Prefix)
+    {
+        public bool Matches(string adapter, string description) =>
+            Mentions(Keywords, adapter, description) || Prefix is not null && HasPrefix(adapter, Prefix);
     }
 }

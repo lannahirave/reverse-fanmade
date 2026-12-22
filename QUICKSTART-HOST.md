@@ -10,7 +10,7 @@ Download the backend and relay packages from the [ReVerse v0.2.0 release](https:
 ## 1. Connect the players
 
 Every player must be able to reach your computer. The easiest way at home is a
-VPN such as ZeroTier or Tailscale: install it on every computer and join the same
+VPN such as ZeroTier, Tailscale, Radmin VPN or Hamachi: install it on every computer and join the same
 network. In ZeroTier, also authorize every member in the controller and give the
 other players the network ID.
 
