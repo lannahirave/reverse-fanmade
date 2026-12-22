@@ -12,10 +12,66 @@ public interface ITranslation
     string BrandSuffix { get; }
     string DiscordTooltip { get; }
     string LanguageSelectorTooltip { get; }
-    string HostBackendButton { get; }
-    string RelayOnlyButton { get; }
-    string HostBackendTooltip { get; }
-    string RelayOnlyTooltip { get; }
+    string PlayTab { get; }
+    string HostTab { get; }
+    string BotsTab { get; }
+    string FooterRelay { get; }
+    string FooterBackend { get; }
+    string FooterBots { get; }
+    string StateOff { get; }
+    string StateOn { get; }
+    string StateWorking { get; }
+    string StateError { get; }
+    string BotsTitle { get; }
+    string BotsDescription { get; }
+    string BotPasscodeLabel { get; }
+    string BotPasscodePlaceholder { get; }
+    string BotPasscodeTooltip { get; }
+    string BotCountLabel { get; }
+    string BotSkillLabel { get; }
+    string BotSkillEasy { get; }
+    string BotSkillNormal { get; }
+    string BotSkillHard { get; }
+    string BotSkillExpert { get; }
+    string BotCharactersLabel { get; }
+    string BotCharactersTooltip { get; }
+    string AddBotsButton { get; }
+    string RemoveBotsButton { get; }
+    string CancelButton { get; }
+    string BotsRemoveWarning { get; }
+    string BotsMissingFormat { get; }
+    string BotsConnecting { get; }
+    string BotsIncompatibleFormat { get; }
+    string BotsStoppedFormat { get; }
+    string CheckAgainButton { get; }
+    string BotsEmpty { get; }
+    string BotNameFormat { get; }
+    string BotJoining { get; }
+    string BotInLobby { get; }
+    string BotPlaying { get; }
+    string BotFailed { get; }
+    string BotCharactersNone { get; }
+    string BotCharactersTested { get; }
+    string BotCharactersUntested { get; }
+    string BotUntestedNote { get; }
+    string BotSelectAll { get; }
+    string BotClearSelection { get; }
+    string RemoveBotTooltip { get; }
+    string RemoveButton { get; }
+    string BotRemoveWarningFormat { get; }
+    string BotQueued { get; }
+    string BotLoading { get; }
+    string BotLeaving { get; }
+    string BotLeft { get; }
+    string BotNextCharacterFormat { get; }
+    string BotHostLeft { get; }
+    string BotWrongPasscode { get; }
+    string BotLobbyFull { get; }
+    string BotHostNotReady { get; }
+    string BotNotAccepted { get; }
+    string BotConnectionLost { get; }
+    string BotsServerUnreachable { get; }
+    string BotsWrongApiKey { get; }
     string PlayerRelayTitle { get; }
     string PlayerRelayDescription { get; }
     string UsernameLabel { get; }

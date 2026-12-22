@@ -1,32 +1,23 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:ReVerse.Relay.Desktop"
         x:Class="ReVerse.Relay.Desktop.MainWindow"
         Title=""
         Icon="/Assets/relay-icon.png"
-        Width="560"
-        Height="700"
-        MinWidth="500"
-        MinHeight="620"
+        Width="600"
+        Height="760"
+        MinWidth="540"
+        MinHeight="560"
         WindowStartupLocation="CenterScreen">
-  <Grid RowDefinitions="74,*">
-    <Border Grid.Row="0" Background="#100E0D" BorderBrush="#39322D" BorderThickness="0,0,0,1">
-      <Grid Margin="24,0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-        <TextBlock x:Name="BrandText" Grid.Column="0" FontFamily="Impact,DejaVu Sans" FontSize="23" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Grid RowDefinitions="62,*,Auto,Auto">
+    <Border Grid.Row="0" Background="#100E0D">
+      <Grid Margin="28,0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="BrandText" Grid.Column="0" FontFamily="Impact,DejaVu Sans" FontSize="23" HorizontalAlignment="Left" VerticalAlignment="Center">
           <TextBlock.Inlines><Run x:Name="BrandPrefixRun" Text="" /><Run x:Name="BrandAccentRun" Text="" Foreground="#C7212B" /><Run x:Name="BrandSuffixRun" Text="" /></TextBlock.Inlines>
         </TextBlock>
 
-        <Button x:Name="GuideButton"
-                Grid.Column="1"
-                Classes="compact"
-                Height="34"
-                VerticalAlignment="Center"
-                IsVisible="False"
-                Content=""
-                ToolTip.Tip=""
-                Click="OnGuideClicked" />
-
         <Button x:Name="DiscordButton"
-                Grid.Column="2"
+                Grid.Column="1"
                 Classes="secondary"
                 Width="34"
                 Height="34"
@@ -40,7 +31,7 @@
         </Button>
 
         <ComboBox x:Name="LanguageSelector"
-                  Grid.Column="3"
+                  Grid.Column="2"
                   Classes="language-selector"
                   VerticalAlignment="Center"
                   SelectionChanged="OnLanguageSelectionChanged">
@@ -50,104 +41,95 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-
-        <Button x:Name="HostToggleButton"
-                Grid.Column="4"
-                Classes="secondary"
-                Height="34"
-                VerticalAlignment="Center"
-                Content=""
-                ToolTip.Tip=""
-                Click="OnHostToggleClicked" />
       </Grid>
     </Border>
 
-    <Grid x:Name="ContentGrid" Grid.Row="1" ColumnDefinitions="*,0">
-      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,25,28,28" Spacing="0">
-          <Grid ColumnDefinitions="*" Margin="0,0,0,22">
-            <StackPanel Spacing="5">
-              <TextBlock x:Name="PlayerRelayTitleText" FontFamily="Georgia,DejaVu Serif" FontSize="20" />
-              <TextBlock x:Name="PlayerRelayDescriptionText" Classes="helper" />
-            </StackPanel>
-          </Grid>
+    <TabControl x:Name="MainTabs" Grid.Row="1" Classes="main">
+      <TabItem x:Name="PlayTab" Classes="main">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="28,25,28,28" Spacing="0">
+            <Grid ColumnDefinitions="*" Margin="0,0,0,22">
+              <StackPanel Spacing="5">
+                <TextBlock x:Name="PlayerRelayTitleText" FontFamily="Georgia,DejaVu Serif" FontSize="20" />
+                <TextBlock x:Name="PlayerRelayDescriptionText" Classes="helper" />
+              </StackPanel>
+            </Grid>
 
-          <StackPanel Spacing="0">
-            <TextBlock x:Name="UsernameLabelText" Classes="label" />
-            <TextBox x:Name="UsernameEntry" Classes="form-field" MaxLength="64" />
-          </StackPanel>
-
-          <StackPanel Margin="0,18,0,0" Spacing="0">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="BackendServerLabelText" Classes="label" VerticalAlignment="Center" />
-              <Border x:Name="BackendServerHelp" Classes="help" ToolTip.Tip="">
-                <TextBlock Text="?" Classes="help-glyph" />
-              </Border>
-            </StackPanel>
-            <TextBox x:Name="BackendEntry" Classes="form-field" KeyDown="OnBackendKeyDown" />
-          </StackPanel>
-
-          <StackPanel Margin="0,18,0,0" Spacing="0">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock x:Name="ServerApiKeyLabelText" Classes="label" VerticalAlignment="Center" />
-              <Border x:Name="ServerApiKeyHelp" Classes="help" ToolTip.Tip="">
-                <TextBlock Text="?" Classes="help-glyph" />
-              </Border>
-            </StackPanel>
-            <TextBox x:Name="ServerApiKeyEntry" Classes="form-field" PasswordChar="•" MaxLength="128" KeyDown="OnBackendKeyDown" />
-          </StackPanel>
-
-          <Border Margin="0,22,0,0" BorderBrush="#39322D" BorderThickness="0,1,0,0" Padding="0,20,0,0">
             <StackPanel Spacing="0">
+              <TextBlock x:Name="UsernameLabelText" Classes="label" />
+              <TextBox x:Name="UsernameEntry" Classes="form-field" MaxLength="64" />
+            </StackPanel>
+
+            <StackPanel Margin="0,18,0,0" Spacing="0">
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="SteamLaunchOptionLabelText" Classes="label" VerticalAlignment="Center" />
-                <Border x:Name="SteamLaunchOptionHelp" Classes="help" ToolTip.Tip="">
+                <TextBlock x:Name="BackendServerLabelText" Classes="label" VerticalAlignment="Center" />
+                <Border x:Name="BackendServerHelp" Classes="help" ToolTip.Tip="">
                   <TextBlock Text="?" Classes="help-glyph" />
                 </Border>
               </StackPanel>
-              <Grid ColumnDefinitions="*,70">
-                <TextBox x:Name="LaunchOptionsEntry" Classes="form-field" IsReadOnly="True" />
-                <Button x:Name="CopyButton" Grid.Column="1" Classes="compact" Margin="0,7,0,0" Content="" ToolTip.Tip="" Click="OnCopyClicked" />
+              <TextBox x:Name="BackendEntry" Classes="form-field" KeyDown="OnBackendKeyDown" />
+            </StackPanel>
+
+            <StackPanel Margin="0,18,0,0" Spacing="0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ServerApiKeyLabelText" Classes="label" VerticalAlignment="Center" />
+                <Border x:Name="ServerApiKeyHelp" Classes="help" ToolTip.Tip="">
+                  <TextBlock Text="?" Classes="help-glyph" />
+                </Border>
+              </StackPanel>
+              <TextBox x:Name="ServerApiKeyEntry" Classes="form-field" PasswordChar="•" MaxLength="128" KeyDown="OnBackendKeyDown" />
+            </StackPanel>
+
+            <Border Margin="0,22,0,0" BorderBrush="#39322D" BorderThickness="0,1,0,0" Padding="0,20,0,0">
+              <StackPanel Spacing="0">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="SteamLaunchOptionLabelText" Classes="label" VerticalAlignment="Center" />
+                  <Border x:Name="SteamLaunchOptionHelp" Classes="help" ToolTip.Tip="">
+                    <TextBlock Text="?" Classes="help-glyph" />
+                  </Border>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,70">
+                  <TextBox x:Name="LaunchOptionsEntry" Classes="form-field" IsReadOnly="True" />
+                  <Button x:Name="CopyButton" Grid.Column="1" Classes="compact" Margin="0,7,0,0" Content="" ToolTip.Tip="" Click="OnCopyClicked" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Margin="0,24,0,0" Spacing="0">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button x:Name="StartGameButton" Classes="primary" IsEnabled="False" ToolTip.Tip="" Click="OnStartGameClicked">
+                  <TextBlock>
+                    <TextBlock.Inlines>
+                      <InlineUIContainer BaselineAlignment="Baseline">
+                        <Path Data="M0,0 L6,3.5 L0,7 Z" Margin="0,0,5,0" Fill="{Binding $parent[TextBlock].Foreground}" />
+                      </InlineUIContainer>
+                      <Run x:Name="StartGameText" />
+                    </TextBlock.Inlines>
+                  </TextBlock>
+                </Button>
+                <Button x:Name="ToggleButton" Grid.Column="1" Classes="primary" Content="" ToolTip.Tip="" Click="OnToggleClicked" />
+              </Grid>
+              <Grid Margin="1,10,1,0" ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                  <Border Width="7" Height="7" x:Name="StatusDot" Background="#5E5751" VerticalAlignment="Center" />
+                  <TextBlock x:Name="StatusText" FontFamily="Consolas,DejaVu Sans Mono" FontSize="9" Foreground="#8B8278" />
+                </StackPanel>
+                <TextBlock x:Name="RelayPortsText" Grid.Column="1" Classes="label" Foreground="#5E5751" />
               </Grid>
             </StackPanel>
-          </Border>
-
-          <StackPanel Margin="0,24,0,0" Spacing="0">
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-              <Button x:Name="StartGameButton" Classes="primary" IsEnabled="False" ToolTip.Tip="" Click="OnStartGameClicked">
-                <TextBlock>
-                  <TextBlock.Inlines>
-                    <InlineUIContainer BaselineAlignment="Baseline">
-                      <Path Data="M0,0 L6,3.5 L0,7 Z" Margin="0,0,5,0" Fill="{Binding $parent[TextBlock].Foreground}" />
-                    </InlineUIContainer>
-                    <Run x:Name="StartGameText" />
-                  </TextBlock.Inlines>
-                </TextBlock>
-              </Button>
-              <Button x:Name="ToggleButton" Grid.Column="1" Classes="primary" Content="" ToolTip.Tip="" Click="OnToggleClicked" />
-            </Grid>
-            <Grid Margin="1,10,1,0" ColumnDefinitions="*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                <Border Width="7" Height="7" x:Name="StatusDot" Background="#5E5751" VerticalAlignment="Center" />
-                <TextBlock x:Name="StatusText" FontFamily="Consolas,DejaVu Sans Mono" FontSize="9" Foreground="#8B8278" />
-              </StackPanel>
-              <TextBlock x:Name="RelayPortsText" Grid.Column="1" Classes="label" Foreground="#5E5751" />
-            </Grid>
+            <StackPanel Margin="0,20,0,0" Spacing="7">
+              <Grid ColumnDefinitions="*,7,*">
+                <Button x:Name="DetailedLogsButton" Classes="secondary" Height="36" HorizontalAlignment="Stretch" Click="OnDetailedLogsClicked" />
+                <Button x:Name="OpenGameFolderButton" Grid.Column="2" Classes="secondary" Height="36" HorizontalAlignment="Stretch" Click="OnOpenGameFolderClicked" />
+              </Grid>
+              <TextBlock x:Name="DetailedLogsDescriptionText" Classes="helper" TextWrapping="Wrap" />
+              <TextBlock x:Name="DetailedLogsPathText" Classes="helper" TextWrapping="Wrap" IsVisible="False" />
+            </StackPanel>
           </StackPanel>
-          <StackPanel Margin="0,20,0,0" Spacing="7">
-            <Grid ColumnDefinitions="*,7,*">
-              <Button x:Name="DetailedLogsButton" Classes="secondary" Height="36" HorizontalAlignment="Stretch" Click="OnDetailedLogsClicked" />
-              <Button x:Name="OpenGameFolderButton" Grid.Column="2" Classes="secondary" Height="36" HorizontalAlignment="Stretch" Click="OnOpenGameFolderClicked" />
-            </Grid>
-            <TextBlock x:Name="DetailedLogsDescriptionText" Classes="helper" TextWrapping="Wrap" />
-            <TextBlock x:Name="DetailedLogsPathText" Classes="helper" TextWrapping="Wrap" IsVisible="False" />
-          </StackPanel>
-          <TextBlock x:Name="ErrorText" IsVisible="False" Margin="0,10,0,0" Foreground="#E05A62" FontFamily="Consolas,DejaVu Sans Mono" FontSize="10" TextWrapping="Wrap" />
-          <Button x:Name="ClosePortOwnersButton" Classes="secondary" Height="36" Margin="0,8,0,0" HorizontalAlignment="Stretch" IsVisible="False" Click="OnClosePortOwnersClicked" />
-        </StackPanel>
-      </ScrollViewer>
+        </ScrollViewer>
+      </TabItem>
 
-      <Border x:Name="BackendHostPanel" Grid.Column="1" IsVisible="False" BorderBrush="#39322D" BorderThickness="1,0,0,0">
+      <TabItem x:Name="HostTab" Classes="main">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,25,28,28" Spacing="0">
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,22">
@@ -155,6 +137,7 @@
                 <TextBlock x:Name="BackendHostTitleText" FontFamily="Georgia,DejaVu Serif" FontSize="20" />
                 <TextBlock x:Name="BackendHostDescriptionText" Classes="helper" />
               </StackPanel>
+              <Button x:Name="GuideButton" Grid.Column="1" Classes="secondary" Height="34" VerticalAlignment="Top" Content="" ToolTip.Tip="" Click="OnGuideClicked" />
             </Grid>
 
             <StackPanel Spacing="0">
@@ -212,7 +195,7 @@
                   <TextBlock Text="?" Classes="help-glyph" />
                 </Border>
               </StackPanel>
-              <Grid ColumnDefinitions="*,92,70">
+              <Grid ColumnDefinitions="*,92,76">
                 <TextBox x:Name="HostApiKeyEntry" Classes="form-field" MaxLength="128" TextChanged="OnHostConfigurationChanged" />
                 <Button x:Name="GenerateApiKeyButton" Grid.Column="1" Classes="compact" Margin="0,7,0,0" Content="" ToolTip.Tip="" Click="OnGenerateApiKey" />
                 <Button x:Name="CopyApiKeyButton" Grid.Column="2" Classes="compact" Margin="6,7,0,0" Content="" ToolTip.Tip="" Click="OnCopyApiKeyClicked" />
@@ -251,10 +234,38 @@
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
-      </Border>
-    </Grid>
+      </TabItem>
 
-    <Border x:Name="BusyOverlay" Grid.RowSpan="2" IsVisible="False" Background="#D9090807">
+      <TabItem x:Name="BotsTab" Classes="main">
+        <local:BotsView x:Name="Bots" />
+      </TabItem>
+    </TabControl>
+
+    <Border x:Name="ErrorPanel" Grid.Row="2" IsVisible="False" Background="#1C0C0E" BorderBrush="#98151D" BorderThickness="0,1,0,0" Padding="28,12">
+      <StackPanel Spacing="8">
+        <TextBlock x:Name="ErrorText" Foreground="#F08A90" FontFamily="Consolas,DejaVu Sans Mono" FontSize="11" TextWrapping="Wrap" />
+        <Button x:Name="ClosePortOwnersButton" Classes="secondary" Height="36" HorizontalAlignment="Stretch" IsVisible="False" Click="OnClosePortOwnersClicked" />
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="3" Background="#100E0D" BorderBrush="#39322D" BorderThickness="0,1,0,0" Padding="28,10">
+      <StackPanel Orientation="Horizontal" Spacing="24">
+        <StackPanel Classes="footer-item">
+          <Border x:Name="RelayFooterDot" Classes="dot" />
+          <TextBlock x:Name="RelayFooterText" Classes="label" />
+        </StackPanel>
+        <StackPanel x:Name="BackendFooter" Classes="footer-item">
+          <Border x:Name="BackendFooterDot" Classes="dot" />
+          <TextBlock x:Name="BackendFooterText" Classes="label" />
+        </StackPanel>
+        <StackPanel Classes="footer-item">
+          <Border x:Name="BotsFooterDot" Classes="dot" />
+          <TextBlock x:Name="BotsFooterText" Classes="label" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border x:Name="BusyOverlay" Grid.RowSpan="4" IsVisible="False" Background="#D9090807">
       <StackPanel Width="210" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
         <ProgressBar IsIndeterminate="True" Height="3" Foreground="#C7212B" />
         <TextBlock x:Name="PleaseWaitText" HorizontalAlignment="Center" Classes="label" />

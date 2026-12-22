@@ -37,7 +37,7 @@ the host. ZeroTier must also be allowed to communicate on the managed network.
 
 1. Download and extract both the backend and relay packages.
 2. Start `Relay.Avalonia.exe` from the relay package.
-3. Click **Host backend** in the upper-right corner to expand the window.
+3. Open the **Host** tab.
 4. In **Backend host**, choose the folder containing `ReVerse.Capture.exe`.
 5. Click **Detect** next to the ZeroTier address and check that the detected
    address is the host's managed address.
@@ -97,7 +97,7 @@ Avalonia host panel also works on Linux and Steam Deck.
 
 1. Extract the backend and relay packages.
 2. Start `Relay.Avalonia`.
-3. Click **Host backend** to expand the window, then click **Browse** and select
+3. Open the **Host** tab, then click **Browse** and select
    the folder containing
    `ReVerse.Capture`.
 4. Click **Detect** and verify the ZeroTier address.

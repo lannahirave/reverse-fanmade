@@ -15,8 +15,8 @@ The published packages are self-contained, so a player does not need to
 install .NET. Extract the entire package before running it. Source builds
 require a .NET 10.0 SDK, version 10.0.405 or a later 10.0 release.
 
-The Avalonia relay runs on Windows and Linux. Click **Host backend** to expand
-its hosting controls. Windows hosts select the folder containing
+The Avalonia relay runs on Windows and Linux. Open the **Host** tab
+for the hosting controls. Windows hosts select the folder containing
 `ReVerse.Capture.exe`; Linux and Steam Deck hosts select the folder containing
 `ReVerse.Capture`. The app detects the ZeroTier address and starts or stops the
 backend for you.
@@ -76,7 +76,7 @@ The exact firewall command depends on the distribution.
 
 1. Extract the backend package to a folder.
 2. Extract and start `Relay.Avalonia.exe` from the relay package.
-3. Click **Host backend** in the upper-right corner to expand the window.
+3. Open the **Host** tab.
 4. Click **Browse** and select the folder containing `ReVerse.Capture.exe`.
 5. Click **Detect** and verify the ZeroTier IPv4 address.
 6. Set **Players** to the intended group size, from 2 through 10.
@@ -138,7 +138,7 @@ to the managed address fails, set `ASPNETCORE_URLS` to
 
 1. Extract the backend and relay packages.
 2. Start `Relay.Avalonia` from the relay package.
-3. Click **Host backend** to expand the window, then click **Browse** and select
+3. Open the **Host** tab, then click **Browse** and select
    the folder containing `ReVerse.Capture`.
 4. Click **Detect** and verify the ZeroTier IPv4 address.
 5. Set **Players** to the intended group size, from 2 through 10.

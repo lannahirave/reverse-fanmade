@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:ReVerse.Relay.Desktop"
+             x:Class="ReVerse.Relay.Desktop.BotsView">
+  <UserControl.Resources>
+    <DataTemplate x:Key="PickTemplate">
+      <ToggleButton Classes="pick" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="PickPanel">
+      <UniformGrid Columns="3" />
+    </ItemsPanelTemplate>
+  </UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28,25,28,28" Spacing="0">
+      <StackPanel Spacing="5" Margin="0,0,0,22">
+        <TextBlock x:Name="TitleText" FontFamily="Georgia,DejaVu Serif" FontSize="20" />
+        <TextBlock x:Name="DescriptionText" Classes="helper" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="PasscodeLabelText" Classes="label" VerticalAlignment="Center" />
+        <Border x:Name="PasscodeHelp" Classes="help" ToolTip.Tip="">
+          <TextBlock Text="?" Classes="help-glyph" />
+        </Border>
+      </StackPanel>
+      <TextBox x:Name="PasscodeEntry" Classes="form-field" MaxLength="5" TextChanged="OnPasscodeChanged" />
+
+      <Grid Margin="0,18,0,0" ColumnDefinitions="128,*" ColumnSpacing="14">
+        <StackPanel>
+          <TextBlock x:Name="CountLabelText" Classes="label" />
+          <NumericUpDown x:Name="CountEntry" Classes="form-field" Minimum="1" Maximum="1" Increment="1" Value="1" FormatString="0" />
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+          <TextBlock x:Name="SkillLabelText" Classes="label" />
+          <UniformGrid x:Name="SkillGroup" Rows="1" Margin="0,0,-1,0">
+            <RadioButton x:Name="EasyOption" Classes="segment" GroupName="BotSkill" />
+            <RadioButton x:Name="NormalOption" Classes="segment" GroupName="BotSkill" IsChecked="True" />
+            <RadioButton x:Name="HardOption" Classes="segment" GroupName="BotSkill" />
+            <RadioButton x:Name="ExpertOption" Classes="segment" GroupName="BotSkill" />
+          </UniformGrid>
+        </StackPanel>
+      </Grid>
+
+      <StackPanel x:Name="CharacterSection" Margin="0,18,0,0">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="CharactersLabelText" Classes="label" VerticalAlignment="Center" />
+          <Border x:Name="CharactersHelp" Classes="help" ToolTip.Tip="">
+            <TextBlock Text="?" Classes="help-glyph" />
+          </Border>
+        </StackPanel>
+        <ToggleButton x:Name="CharacterExpander" Classes="expander" IsCheckedChanged="OnCharacterExpanderChanged">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="CharacterSummaryText" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock x:Name="CharacterCountText" Grid.Column="1" Classes="helper" VerticalAlignment="Center" />
+          </Grid>
+        </ToggleButton>
+        <Border x:Name="CharacterPanel" IsVisible="False" Background="#100E0D" BorderBrush="#39322D" BorderThickness="1,0,1,1" Padding="5,10,5,8">
+          <StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="TestedText" Classes="label" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <Button x:Name="SelectionButton" Grid.Column="1" Classes="link" Click="OnSelectionClicked" />
+            </Grid>
+            <ItemsControl x:Name="TestedList" ItemTemplate="{StaticResource PickTemplate}" ItemsPanel="{StaticResource PickPanel}" />
+            <StackPanel x:Name="UntestedSection">
+              <TextBlock x:Name="UntestedText" Classes="label" Margin="8,12,8,6" TextWrapping="Wrap" />
+              <ItemsControl x:Name="UntestedList" ItemTemplate="{StaticResource PickTemplate}" ItemsPanel="{StaticResource PickPanel}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <Grid Margin="0,24,0,0" ColumnDefinitions="*,160" ColumnSpacing="8">
+        <Button x:Name="AddButton" Classes="primary" Click="OnAddClicked" />
+        <Button x:Name="RemoveButton" Grid.Column="1" Classes="secondary" Height="48" HorizontalAlignment="Stretch" Click="OnRemoveClicked" />
+      </Grid>
+      <TextBlock x:Name="NoticeText" Classes="helper" Margin="1,10,0,0" TextWrapping="Wrap" IsVisible="False" />
+      <Button x:Name="CheckAgainButton" Classes="secondary" Height="36" Margin="0,10,0,0" IsVisible="False" Click="OnCheckAgainClicked" />
+
+      <Border x:Name="ConfirmPanel" IsVisible="False" Margin="0,12,0,0" Padding="14" Background="#1C0C0E" BorderBrush="#98151D" BorderThickness="1">
+        <StackPanel Spacing="12">
+          <TextBlock x:Name="ConfirmText" FontSize="12" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ConfirmRemoveButton" Classes="compact" Height="36" Click="OnConfirmRemoveClicked" />
+            <Button x:Name="CancelRemoveButton" Classes="secondary" Height="36" Click="OnCancelRemoveClicked" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Margin="0,22,0,0" BorderBrush="#39322D" BorderThickness="0,1,0,0">
+        <StackPanel>
+          <TextBlock x:Name="EmptyText" Classes="helper" Margin="1,14,0,0" />
+          <ItemsControl x:Name="BotList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#39322D" BorderThickness="0,0,0,1" Padding="1,9,0,9">
+                  <Grid ColumnDefinitions="18,*,164,33">
+                    <Border Classes="dot" HorizontalAlignment="Left" Background="{Binding Brush}" />
+                    <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,12,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="13" />
+                      <TextBlock Text="{Binding State}" Classes="helper" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <local:RowComboBox Grid.Column="2" Classes="row-field" ItemsSource="{Binding Characters}" SelectedItem="{Binding Choice, Mode=TwoWay}"
+                              IsEnabled="{Binding CanChoose}">
+                      <local:RowComboBox.SelectionBoxItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </local:RowComboBox.SelectionBoxItemTemplate>
+                      <local:RowComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Name}" />
+                            <TextBlock Text="{Binding Note}" Classes="helper" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </local:RowComboBox.ItemTemplate>
+                    </local:RowComboBox>
+                    <Button Grid.Column="3" Classes="secondary" Width="34" Height="34" Padding="0" Margin="-1,0,0,0" IsEnabled="{Binding CanRemove}"
+                            ToolTip.Tip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}" Click="OnRemoveBotClicked">
+                      <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" Width="9" Height="9" Stroke="#A59B90" StrokeThickness="1.5" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

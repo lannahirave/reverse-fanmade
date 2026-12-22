@@ -41,7 +41,7 @@
     <Style Selector="TextBlock.helper">
       <Setter Property="FontFamily" Value="Consolas,DejaVu Sans Mono" />
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#6F6760" />
+      <Setter Property="Foreground" Value="#8B8278" />
     </Style>
     <Style Selector="Border.help">
       <Setter Property="Width" Value="18" />
@@ -111,6 +111,194 @@
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="FontFamily" Value="Consolas,DejaVu Sans Mono" />
       <Setter Property="FontSize" Value="9" />
+    </Style>
+    <Style Selector="Border.dot">
+      <Setter Property="Width" Value="7" />
+      <Setter Property="Height" Value="7" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.footer-item">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="7" />
+    </Style>
+    <Style Selector="TabControl.main">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="TabControl">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Background="#100E0D" BorderBrush="#39322D" BorderThickness="0,0,0,1" Padding="28,0">
+              <ItemsPresenter Name="PART_ItemsPresenter">
+                <ItemsPresenter.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="28" />
+                  </ItemsPanelTemplate>
+                </ItemsPresenter.ItemsPanel>
+              </ItemsPresenter>
+            </Border>
+            <ContentPresenter Name="PART_SelectedContentHost"
+                              Content="{TemplateBinding SelectedContent}"
+                              ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabItem.main">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="#A59B90" />
+      <Setter Property="FontFamily" Value="Bahnschrift,DejaVu Sans" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="TabItem">
+          <Border Name="Underline" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,10,2,9">
+            <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabItem.main:pointerover">
+      <Setter Property="Foreground" Value="#DED7CA" />
+    </Style>
+    <Style Selector="TabItem.main:selected">
+      <Setter Property="Foreground" Value="#F2EADF" />
+    </Style>
+    <Style Selector="TabItem.main:selected /template/ Border#Underline">
+      <Setter Property="BorderBrush" Value="#C7212B" />
+    </Style>
+    <Style Selector=":is(ToggleButton).segment">
+      <Setter Property="Height" Value="43" />
+      <Setter Property="Margin" Value="0,7,-1,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="#161311" />
+      <Setter Property="BorderBrush" Value="#39322D" />
+      <Setter Property="Foreground" Value="#A59B90" />
+      <Setter Property="FontFamily" Value="Bahnschrift,DejaVu Sans" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="ToggleButton">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector=":is(ToggleButton).segment:pointerover">
+      <Setter Property="Background" Value="#211C19" />
+    </Style>
+    <Style Selector=":is(ToggleButton).segment:checked">
+      <Setter Property="Background" Value="#2A1012" />
+      <Setter Property="BorderBrush" Value="#98151D" />
+      <Setter Property="Foreground" Value="#F2EADF" />
+      <Setter Property="ZIndex" Value="1" />
+    </Style>
+    <Style Selector=":is(ToggleButton).segment:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="ToggleButton.expander">
+      <Setter Property="Height" Value="43" />
+      <Setter Property="Margin" Value="0,7,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="#161311" />
+      <Setter Property="BorderBrush" Value="#39322D" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="ToggleButton">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="12,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+              <Path Name="Chevron" Grid.Column="1" Data="M 0,0 L 5,5 L 10,0" Width="10" Height="5" VerticalAlignment="Center"
+                    Stroke="#A59B90" StrokeThickness="1.5" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ToggleButton.expander:pointerover">
+      <Setter Property="Background" Value="#211C19" />
+    </Style>
+    <Style Selector="ToggleButton.expander:focus-visible">
+      <Setter Property="BorderBrush" Value="#C7212B" />
+    </Style>
+    <Style Selector="ToggleButton.expander:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="ToggleButton.expander:checked /template/ Path#Chevron">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="ToggleButton.pick">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="#A59B90" />
+      <Setter Property="FontFamily" Value="Bahnschrift,DejaVu Sans" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Template">
+        <ControlTemplate TargetType="ToggleButton">
+          <Border Name="Row" Classes="pick-row" Padding="8,0">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <Border Name="Box" Classes="pick-box" Width="14" Height="14" BorderThickness="1" VerticalAlignment="Center">
+                <Path Name="Mark" Data="M 0,3 L 3,6 L 8,0" Width="8" Height="6" Stroke="#F2EADF" StrokeThickness="1.5" Classes="pick-mark"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Path.pick-mark">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.pick-row">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.pick-box">
+      <Setter Property="BorderBrush" Value="#5E5751" />
+    </Style>
+    <Style Selector="ToggleButton.pick:focus-visible /template/ Border#Box">
+      <Setter Property="BorderBrush" Value="#F2EADF" />
+    </Style>
+    <Style Selector="ToggleButton.pick:checked /template/ Border#Box">
+      <Setter Property="Background" Value="#98151D" />
+      <Setter Property="BorderBrush" Value="#C7212B" />
+    </Style>
+    <Style Selector="ToggleButton.pick:pointerover /template/ Border#Row">
+      <Setter Property="Background" Value="#211C19" />
+    </Style>
+    <Style Selector="ToggleButton.pick:checked">
+      <Setter Property="Foreground" Value="#F2EADF" />
+    </Style>
+    <Style Selector="ToggleButton.pick:checked /template/ Path#Mark">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ToggleButton.pick:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#A59B90" />
+      <Setter Property="FontSize" Value="10" />
+    </Style>
+    <Style Selector="ComboBox.row-field">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Background" Value="#161311" />
+      <Setter Property="Foreground" Value="#DED7CA" />
+      <Setter Property="BorderBrush" Value="#39322D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontFamily" Value="Bahnschrift,DejaVu Sans" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2A1012" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#3A1619" />
     </Style>
   </Application.Styles>
 </Application>

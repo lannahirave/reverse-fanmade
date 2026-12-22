@@ -22,8 +22,7 @@ public sealed partial class MainWindow : Window
     private const string GuideUrl = "https://steamcommunity.com/sharedfiles/filedetails/?id=3800233626";
     private const int RelayHttpPort = 5080;
     private const int RelayHttpsPort = 5081;
-    private const double CompactWidth = 560;
-    private const double ExpandedWidth = 1120;
+    private static readonly TimeSpan BotLeaveLimit = TimeSpan.FromSeconds(8);
     private static bool SupportsBackendHosting => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
     private static readonly IBrush StoppedBrush = new SolidColorBrush(Color.Parse("#5E5751"));
     private static readonly IBrush WorkingBrush = new SolidColorBrush(Color.Parse("#C98F43"));
@@ -42,7 +41,6 @@ public sealed partial class MainWindow : Window
     private ZeroTierStatus zeroTierStatus;
     private BackendStatus backendStatus;
     private bool busy;
-    private bool hostExpanded;
     private bool addressDetectionStarted;
     private bool applyingLanguage;
     private bool launchOptionsCopied;
@@ -59,8 +57,12 @@ public sealed partial class MainWindow : Window
         FillWaitEntry.Value = 15;
         Closed += (_, _) => StopForShutdown();
         LoadSettings();
-        HostToggleButton.IsVisible = SupportsBackendHosting;
-        BackendHostPanel.IsVisible = false;
+        HostTab.IsVisible = SupportsBackendHosting;
+        BackendFooter.IsVisible = SupportsBackendHosting;
+        MainTabs.SelectionChanged += OnTabChanged;
+        Bots.Changed += (_, _) => RenderFooter();
+        Bots.DescribeError = GetErrorText;
+        Bots.ConnectRequested += async (_, _) => await ConnectBotsAsync();
         if (SupportsBackendHosting)
             backendHost.RunningChanged += OnBackendRunningChanged;
         ApplyLanguage();
@@ -102,8 +104,10 @@ public sealed partial class MainWindow : Window
         BrandSuffixRun.Text = text.BrandSuffix;
         ToolTip.SetTip(DiscordButton, text.DiscordTooltip);
         ToolTip.SetTip(LanguageSelector, text.LanguageSelectorTooltip);
-        HostToggleButton.Content = hostExpanded ? text.RelayOnlyButton : text.HostBackendButton;
-        ToolTip.SetTip(HostToggleButton, hostExpanded ? text.RelayOnlyTooltip : text.HostBackendTooltip);
+        PlayTab.Header = text.PlayTab;
+        HostTab.Header = text.HostTab;
+        BotsTab.Header = text.BotsTab;
+        Bots.ApplyLanguage(text);
 
         PlayerRelayTitleText.Text = text.PlayerRelayTitle;
         PlayerRelayDescriptionText.Text = text.PlayerRelayDescription;
@@ -177,28 +181,63 @@ public sealed partial class MainWindow : Window
             RenderError();
     }
 
+    private async Task ConnectBotsAsync()
+    {
+        if (Bots.Host is not null || Bots.Availability == BotAvailability.Connecting)
+            return;
+        if (!File.Exists(ProcessBotHost.ProgramPath))
+        {
+            Bots.Availability = BotAvailability.Missing;
+            return;
+        }
+        Bots.Availability = BotAvailability.Connecting;
+        try
+        {
+            var host = await ProcessBotHost.StartAsync(ProcessBotHost.ProgramPath, BotServer);
+            Bots.Host = host;
+            Bots.Availability = BotAvailability.Connected;
+            host.Exited += () => Dispatcher.UIThread.Post(() => OnBotsExited(host));
+            if (host.HasEnded)
+                OnBotsExited(host);
+        }
+        catch (Exception)
+        {
+            Bots.Availability = BotAvailability.Incompatible;
+        }
+    }
+
+    private async void OnBotsExited(IBotHost host)
+    {
+        if (!ReferenceEquals(Bots.Host, host))
+            return;
+        Bots.Host = null;
+        Bots.Availability = BotAvailability.Stopped;
+        await host.DisposeAsync();
+    }
+
+    private (Uri Server, string ApiKey) BotServer()
+    {
+        var connection = new RelaySettings
+        {
+            Username = "bots",
+            BackendAddress = BackendEntry.Text ?? "",
+            ServerApiKey = ServerApiKeyEntry.Text ?? ""
+        };
+        return (connection.Validate(), connection.ServerApiKey);
+    }
+
     private static string GetBackendEntryName() => ZeroTierHost.BackendEntryName;
 
-    private async void OnHostToggleClicked(object? sender, RoutedEventArgs e)
+    private async void OnTabChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (!SupportsBackendHosting)
+        if (!ReferenceEquals(e.Source, MainTabs))
             return;
-
-        hostExpanded = !hostExpanded;
-        BackendHostPanel.IsVisible = hostExpanded;
-        GuideButton.IsVisible = hostExpanded;
-        ContentGrid.ColumnDefinitions[1].Width = hostExpanded
-            ? new GridLength(1, GridUnitType.Star)
-            : new GridLength(0);
-        MinWidth = hostExpanded ? 1000 : 500;
-        Width = hostExpanded ? ExpandedWidth : CompactWidth;
-        ApplyLanguage();
-
-        if (hostExpanded && !addressDetectionStarted)
-        {
-            addressDetectionStarted = true;
-            await DetectZeroTierAddressAsync();
-        }
+        if (BotsTab.IsSelected)
+            await ConnectBotsAsync();
+        if (!HostTab.IsSelected || addressDetectionStarted)
+            return;
+        addressDetectionStarted = true;
+        await DetectZeroTierAddressAsync();
     }
 
     private void OnGuideClicked(object? sender, RoutedEventArgs e) => OpenLink(GuideUrl);
@@ -483,7 +522,43 @@ public sealed partial class MainWindow : Window
         relayStatus = status;
         StatusText.Text = localization.Current.GetRelayStatusText(status);
         StatusDot.Background = StatusBrush(status);
+        RenderFooter();
     }
+
+    private void RenderFooter()
+    {
+        var text = localization.Current;
+        RelayFooterDot.Background = StatusBrush(relayStatus);
+        RelayFooterText.Text = $"{text.FooterRelay}: {RelayStateText(text)}";
+        ToolTip.SetTip(RelayFooterText, text.GetRelayStatusText(relayStatus));
+
+        (BackendFooterDot.Background, var backendState) = backendStatus switch
+        {
+            BackendStatus.Running => (RunningBrush, text.StateOn),
+            BackendStatus.Stopping => (WorkingBrush, text.StateWorking),
+            BackendStatus.Error => (ErrorBrush, text.StateError),
+            _ => (StoppedBrush, text.StateOff)
+        };
+        BackendFooterText.Text = $"{text.FooterBackend}: {backendState}";
+        ToolTip.SetTip(BackendFooterText, BackendHostStatusText.Text);
+
+        var bots = Bots.Statuses;
+        var active = bots.Count(bot => bot.Active);
+        var joined = bots.Count(bot => bot.State == BotState.InLobby || bot.InMatch);
+        var failed = bots.Any(bot => bot.State == BotState.Failed);
+        BotsFooterDot.Background = failed ? ErrorBrush
+            : active == 0 ? StoppedBrush
+            : joined < active ? WorkingBrush : RunningBrush;
+        BotsFooterText.Text = $"{text.FooterBots}: {(active > 0 ? $"{joined}/{active}" : failed ? text.StateError : text.StateOff)}";
+    }
+
+    private string RelayStateText(ITranslation text) => relayStatus switch
+    {
+        RelayStatus.Stopped => text.StateOff,
+        RelayStatus.SigningIn => text.StateWorking,
+        RelayStatus.RunningWaitingForGame or RelayStatus.RunningConnectedToBackend => text.StateOn,
+        _ => text.StateError
+    };
 
     private static IBrush StatusBrush(RelayStatus status) => status switch
     {
@@ -519,7 +594,7 @@ public sealed partial class MainWindow : Window
         if (ownerNames.Length > 0)
             message += "\n" + text.GetPortsInUseText(ownerNames);
         ErrorText.Text = message;
-        ErrorText.IsVisible = true;
+        ErrorPanel.IsVisible = true;
         ClosePortOwnersButton.Content = text.GetClosePortOwnersButtonText(ownerNames);
         ClosePortOwnersButton.IsVisible = ownerNames.Length > 0;
     }
@@ -587,7 +662,7 @@ public sealed partial class MainWindow : Window
         ClosePortOwnersButton.IsVisible = false;
         errorIncludesRelayStartAdvice = false;
         ErrorText.Text = "";
-        ErrorText.IsVisible = false;
+        ErrorPanel.IsVisible = false;
     }
 
     private async void OnCopyClicked(object? sender, RoutedEventArgs e)
@@ -873,6 +948,7 @@ public sealed partial class MainWindow : Window
                 BackendHostStatusText.Foreground = StoppedBrush;
                 break;
         }
+        RenderFooter();
     }
 
     private void OnBackendRunningChanged(bool running)
@@ -912,9 +988,13 @@ public sealed partial class MainWindow : Window
     {
         var old = service;
         service = null;
+        var bots = Bots.Host;
+        Bots.Host = null;
         backendHost.RunningChanged -= OnBackendRunningChanged;
         Task.Run(async () =>
         {
+            if (bots is not null)
+                await Task.WhenAny(bots.DisposeAsync().AsTask(), Task.Delay(BotLeaveLimit));
             if (old is not null)
                 await old.DisposeAsync();
             await backendHost.DisposeAsync();

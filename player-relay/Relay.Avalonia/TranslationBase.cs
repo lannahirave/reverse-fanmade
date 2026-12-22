@@ -13,10 +13,66 @@ public abstract class TranslationBase : ITranslation
     public abstract string BrandSuffix { get; }
     public abstract string DiscordTooltip { get; }
     public abstract string LanguageSelectorTooltip { get; }
-    public abstract string HostBackendButton { get; }
-    public abstract string RelayOnlyButton { get; }
-    public abstract string HostBackendTooltip { get; }
-    public abstract string RelayOnlyTooltip { get; }
+    public abstract string PlayTab { get; }
+    public abstract string HostTab { get; }
+    public abstract string BotsTab { get; }
+    public abstract string FooterRelay { get; }
+    public abstract string FooterBackend { get; }
+    public abstract string FooterBots { get; }
+    public abstract string StateOff { get; }
+    public abstract string StateOn { get; }
+    public abstract string StateWorking { get; }
+    public abstract string StateError { get; }
+    public abstract string BotsTitle { get; }
+    public abstract string BotsDescription { get; }
+    public abstract string BotPasscodeLabel { get; }
+    public abstract string BotPasscodePlaceholder { get; }
+    public abstract string BotPasscodeTooltip { get; }
+    public abstract string BotCountLabel { get; }
+    public abstract string BotSkillLabel { get; }
+    public abstract string BotSkillEasy { get; }
+    public abstract string BotSkillNormal { get; }
+    public abstract string BotSkillHard { get; }
+    public abstract string BotSkillExpert { get; }
+    public abstract string BotCharactersLabel { get; }
+    public abstract string BotCharactersTooltip { get; }
+    public abstract string AddBotsButton { get; }
+    public abstract string RemoveBotsButton { get; }
+    public abstract string CancelButton { get; }
+    public abstract string BotsRemoveWarning { get; }
+    public abstract string BotsMissingFormat { get; }
+    public abstract string BotsConnecting { get; }
+    public abstract string BotsIncompatibleFormat { get; }
+    public abstract string BotsStoppedFormat { get; }
+    public abstract string CheckAgainButton { get; }
+    public abstract string BotsEmpty { get; }
+    public abstract string BotNameFormat { get; }
+    public abstract string BotJoining { get; }
+    public abstract string BotInLobby { get; }
+    public abstract string BotPlaying { get; }
+    public abstract string BotFailed { get; }
+    public abstract string BotCharactersNone { get; }
+    public abstract string BotCharactersTested { get; }
+    public abstract string BotCharactersUntested { get; }
+    public abstract string BotUntestedNote { get; }
+    public abstract string BotSelectAll { get; }
+    public abstract string BotClearSelection { get; }
+    public abstract string RemoveBotTooltip { get; }
+    public abstract string RemoveButton { get; }
+    public abstract string BotRemoveWarningFormat { get; }
+    public abstract string BotQueued { get; }
+    public abstract string BotLoading { get; }
+    public abstract string BotLeaving { get; }
+    public abstract string BotLeft { get; }
+    public abstract string BotNextCharacterFormat { get; }
+    public abstract string BotHostLeft { get; }
+    public abstract string BotWrongPasscode { get; }
+    public abstract string BotLobbyFull { get; }
+    public abstract string BotHostNotReady { get; }
+    public abstract string BotNotAccepted { get; }
+    public abstract string BotConnectionLost { get; }
+    public abstract string BotsServerUnreachable { get; }
+    public abstract string BotsWrongApiKey { get; }
     public abstract string PlayerRelayTitle { get; }
     public abstract string PlayerRelayDescription { get; }
     public abstract string UsernameLabel { get; }
