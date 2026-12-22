@@ -41,7 +41,9 @@ internal static class Program
             return false;
         try
         {
-            if (MessageBox(IntPtr.Zero, LoadTranslation().AlreadyRunningMessage, "ReVerse Relay", MessageBoxYesNo | MessageBoxWarning) != IdYes)
+            var localization = LoadLanguage();
+            var options = MessageBoxYesNo | MessageBoxWarning | (localization.Language.RightToLeft ? MessageBoxRightToLeft : 0);
+            if (MessageBox(IntPtr.Zero, localization.Current.AlreadyRunningMessage, "ReVerse Relay", options) != IdYes)
                 return false;
             foreach (var other in others)
             {
@@ -95,7 +97,7 @@ internal static class Program
             .ToList();
     }
 
-    private static ITranslation LoadTranslation()
+    private static TranslationService LoadLanguage()
     {
         var localization = new TranslationService();
         try
@@ -105,11 +107,12 @@ internal static class Program
         catch (Exception)
         {
         }
-        return localization.Current;
+        return localization;
     }
 
     private const uint MessageBoxYesNo = 0x4;
     private const uint MessageBoxWarning = 0x30;
+    private const uint MessageBoxRightToLeft = 0x180000;
     private const int IdYes = 6;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]

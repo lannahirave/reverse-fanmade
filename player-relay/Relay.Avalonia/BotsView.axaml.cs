@@ -22,7 +22,7 @@ public sealed partial class BotsView : UserControl
     private readonly bool ready;
     private IReadOnlyList<CharacterOption> characters = [];
     private int? removal;
-    private ITranslation text = new EnglishTranslation();
+    private Translation text = Translation.Load("en");
     private IBotHost? host;
     private Exception? error;
     private bool working;
@@ -73,7 +73,7 @@ public sealed partial class BotsView : UserControl
         }
     }
 
-    public void ApplyLanguage(ITranslation translation)
+    public void ApplyLanguage(Translation translation)
     {
         text = translation;
         TitleText.Text = text.BotsTitle;

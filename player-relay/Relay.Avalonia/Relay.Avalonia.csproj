@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Relay.Core\Relay.Core.csproj" />
     <AvaloniaResource Include="Assets\relay-icon.png" />
     <AvaloniaResource Include="Assets\ds-logo.png" />
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Languages.%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <Target Name="RemoveUnusedHostModule" AfterTargets="ComputeResolvedFilesToPublishList">

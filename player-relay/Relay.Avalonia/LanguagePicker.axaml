@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:ReVerse.Relay.Desktop"
+             x:Class="ReVerse.Relay.Desktop.LanguagePicker">
+  <Button x:Name="OpenButton" Classes="secondary" Height="34" MaxWidth="210" Padding="10,0">
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterClasses="language-picker" Opened="OnOpened">
+        <Grid x:Name="Panel" Width="340" RowDefinitions="Auto,*">
+          <Border BorderBrush="#39322D" BorderThickness="0,0,0,1" Padding="10">
+            <TextBox x:Name="SearchEntry" Height="38" MinHeight="0" Padding="8,0" CornerRadius="0" FontSize="13" VerticalContentAlignment="Center"
+                     Background="#161311" Foreground="#DED7CA" BorderBrush="#39322D" BorderThickness="1" TextChanged="OnSearchChanged">
+              <TextBox.Resources>
+                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C7212B" />
+                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#161311" />
+                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#161311" />
+                <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8B8278" />
+                <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+              </TextBox.Resources>
+              <TextBox.InnerLeftContent>
+                <Path Data="M 9,5 A 4,4 0 1 1 1,5 A 4,4 0 1 1 9,5 M 8,8 L 12,12" Width="13" Height="13" Margin="11,0,0,0" VerticalAlignment="Center"
+                      Stroke="#8B8278" StrokeThickness="1.5" />
+              </TextBox.InnerLeftContent>
+              <TextBox.InnerRightContent>
+                <Button x:Name="ClearButton" Classes="link" Width="32" Height="34" Padding="0" IsVisible="False" Focusable="False" Click="OnClearClicked">
+                  <Path Data="M 0,0 L 8,8 M 8,0 L 0,8" Width="8" Height="8" Stroke="#A59B90" StrokeThickness="1.5" />
+                </Button>
+              </TextBox.InnerRightContent>
+            </TextBox>
+          </Border>
+          <ListBox x:Name="LanguageList" Grid.Row="1" Classes="languages" MaxHeight="368" Focusable="False" Tapped="OnListTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:Language">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Background="Transparent">
+                  <TextBlock Text="{Binding Name}" FontSize="13" Foreground="#F2EADF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding EnglishName}" Grid.Column="1" Classes="helper" FontSize="11" Foreground="#A59B90" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="EmptyText" Grid.Row="1" Classes="helper" Margin="14,18" TextWrapping="Wrap" IsVisible="False" />
+        </Grid>
+      </Flyout>
+    </Button.Flyout>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Path Data="M 13,6.5 A 6.5,6.5 0 1 1 0,6.5 A 6.5,6.5 0 1 1 13,6.5 M 0,6.5 L 13,6.5 M 6.5,0 C 2.8,3.6 2.8,9.4 6.5,13 M 6.5,0 C 10.2,3.6 10.2,9.4 6.5,13"
+            Width="13" Height="13" Stroke="#A59B90" StrokeThickness="1.1" VerticalAlignment="Center" />
+      <TextBlock x:Name="CurrentText" FontSize="12" MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      <Path Data="M 0,0 L 4,4 L 8,0" Width="8" Height="4" Stroke="#A59B90" StrokeThickness="1.5" VerticalAlignment="Center" />
+    </StackPanel>
+  </Button>
+</UserControl>

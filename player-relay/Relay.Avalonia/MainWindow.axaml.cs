@@ -42,7 +42,6 @@ public sealed partial class MainWindow : Window
     private BackendStatus backendStatus;
     private bool busy;
     private bool addressDetectionStarted;
-    private bool applyingLanguage;
     private bool launchOptionsCopied;
     private bool backendUrlCopied;
     private bool apiKeyCopied;
@@ -50,7 +49,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        LanguageSelector.ItemsSource = localization.AvailableLanguages;
+        LanguageSelector.LanguagePicked += OnLanguagePicked;
         localization.LanguageChanged += OnLanguageChanged;
         LaunchOptionsEntry.Text = LaunchOptions;
         PlayersEntry.Value = 2;
@@ -73,14 +72,10 @@ public sealed partial class MainWindow : Window
         ApplyLanguage();
     }
 
-    private void OnLanguageSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnLanguagePicked(Language language)
     {
-        if (applyingLanguage || LanguageSelector.SelectedItem is not ITranslation language)
-            return;
-        if (!localization.SetLanguage(language.Code))
-            return;
-
-        settings.LanguageCode = localization.Current.Code;
+        localization.SetLanguage(language.Code);
+        settings.LanguageCode = language.Code;
         try
         {
             settings.Save();
@@ -94,16 +89,10 @@ public sealed partial class MainWindow : Window
     private void ApplyLanguage()
     {
         var text = localization.Current;
-        applyingLanguage = true;
-        LanguageSelector.SelectedItem = text;
-        applyingLanguage = false;
-
-        Title = text.WindowTitle;
-        BrandPrefixRun.Text = text.BrandPrefix;
-        BrandAccentRun.Text = text.BrandAccent;
-        BrandSuffixRun.Text = text.BrandSuffix;
+        FlowDirection = localization.Language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        Classes.Set("no-capitals", !localization.Language.HasCapitals);
+        LanguageSelector.ApplyLanguage(localization.Language, text);
         ToolTip.SetTip(DiscordButton, text.DiscordTooltip);
-        ToolTip.SetTip(LanguageSelector, text.LanguageSelectorTooltip);
         PlayTab.Header = text.PlayTab;
         HostTab.Header = text.HostTab;
         BotsTab.Header = text.BotsTab;
@@ -114,7 +103,6 @@ public sealed partial class MainWindow : Window
         UsernameLabelText.Text = text.UsernameLabel;
         UsernameEntry.PlaceholderText = text.UsernamePlaceholder;
         BackendServerLabelText.Text = text.BackendServerLabel;
-        BackendEntry.PlaceholderText = text.BackendServerPlaceholder;
         ToolTip.SetTip(BackendServerHelp, text.BackendServerTooltip);
         ServerApiKeyLabelText.Text = text.ServerApiKeyLabel;
         ServerApiKeyEntry.PlaceholderText = text.ServerApiKeyPlaceholder;
@@ -143,7 +131,6 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(GuideButton, text.GuideTooltip);
         ToolTip.SetTip(BrowseBackendButton, text.BrowseBackendTooltip);
         ZeroTierAddressLabelText.Text = text.ZeroTierAddressLabel;
-        ZeroTierAddressEntry.PlaceholderText = text.ZeroTierAddressPlaceholder;
         ToolTip.SetTip(ZeroTierAddressHelp, text.ZeroTierAddressTooltip);
         DetectAddressButton.Content = text.DetectButton;
         ToolTip.SetTip(DetectAddressButton, text.DetectAddressTooltip);
@@ -168,7 +155,6 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(StartBackendButton, text.StartBackendTooltip);
         StopBackendButton.Content = text.StopBackendButton;
         ToolTip.SetTip(StopBackendButton, text.StopBackendTooltip);
-        BackendPortsText.Text = text.BackendPorts;
         RenderUdpLogging();
         UdpLoggingDescriptionText.Text = text.UdpLoggingDescription;
 
@@ -263,8 +249,7 @@ public sealed partial class MainWindow : Window
         try
         {
             settings = RelaySettings.Load();
-            if (!localization.SetLanguage(settings.LanguageCode))
-                settings.LanguageCode = localization.Current.Code;
+            localization.SetLanguage(settings.LanguageCode);
             UsernameEntry.Text = settings.Username;
             BackendEntry.Text = settings.BackendAddress;
             HostFolderEntry.Text = settings.BackendFolder;
@@ -426,7 +411,6 @@ public sealed partial class MainWindow : Window
             settings.Username = UsernameEntry.Text ?? "";
             settings.BackendAddress = BackendEntry.Text ?? "";
             settings.ServerApiKey = ServerApiKeyEntry.Text ?? "";
-            settings.LanguageCode = localization.Current.Code;
             settings.Validate();
             settings.Save();
             SetInputsEnabled(false);
@@ -552,7 +536,7 @@ public sealed partial class MainWindow : Window
         BotsFooterText.Text = $"{text.FooterBots}: {(active > 0 ? $"{joined}/{active}" : failed ? text.StateError : text.StateOff)}";
     }
 
-    private string RelayStateText(ITranslation text) => relayStatus switch
+    private string RelayStateText(Translation text) => relayStatus switch
     {
         RelayStatus.Stopped => text.StateOff,
         RelayStatus.SigningIn => text.StateWorking,

@@ -25,6 +25,10 @@ signaling, persistent game saves, and experimental protocol compatibility.
   the player.
 - **Tests:** automated checks for backend, relay, and protocol behavior.
 
+The relay app is available in 76 languages. It starts in the language of the
+system; use the language button in the top right corner to search for another
+one.
+
 The backend is designed for a small private group rather than a public hosted
 service. The host runs the backend, each player runs one local relay, and the
 relays communicate with the host through the ZeroTier network.

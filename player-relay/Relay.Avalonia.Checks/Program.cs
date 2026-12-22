@@ -1,9 +1,11 @@
 using ReVerse.Relay;
 using ReVerse.Relay.Desktop;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 if (args.Length == 2 && args[0] == "--listen")
 {
@@ -51,17 +53,60 @@ Check(ZeroTierHost.BuildCommand(folder, "10.205.138.26", 4, true).Contains("UdpL
 Check(!JsonSerializer.Deserialize("{}", RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "existing settings do not imply UDP logging permission");
 var saved = JsonSerializer.Serialize(new RelaySettings { BackendUdpLoggingAllowed = true }, RelaySettingsJsonContext.Default.RelaySettings);
 Check(JsonSerializer.Deserialize(saved, RelaySettingsJsonContext.Default.RelaySettings)!.BackendUdpLoggingAllowed, "UDP logging permission survives settings serialization");
-foreach (var language in new TranslationService().AvailableLanguages)
-    Check(!string.IsNullOrWhiteSpace(language.UdpLoggingOnButton) &&
-          !string.IsNullOrWhiteSpace(language.UdpLoggingOffButton) &&
-          !language.UdpLoggingOnButton.Contains('?') &&
-          !language.UdpLoggingOffButton.Contains('?') &&
-          !language.UdpLoggingDescription.Contains('?'), "UDP controls translated: " + language.Code);
-foreach (var language in new TranslationService().AvailableLanguages)
-    Check(!string.IsNullOrWhiteSpace(language.StartGameButton) &&
-          !string.IsNullOrWhiteSpace(language.StartGameTooltip) &&
-          language.GetDesktopErrorText(DesktopErrorCode.GameCouldNotStart, null, null) == language.ErrorGameCouldNotStart &&
-          !string.IsNullOrWhiteSpace(language.ErrorGameCouldNotStart), "start game control translated: " + language.Code);
+static Dictionary<string, string> Texts(string code)
+{
+    using var file = typeof(Translation).Assembly.GetManifestResourceStream($"Languages.{code}.json")!;
+    using var document = JsonDocument.Parse(file);
+    return document.RootElement.EnumerateObject().ToDictionary(text => text.Name, text => text.Value.GetString()!);
+}
+
+static string Placeholders(string text) => string.Concat(Regex.Matches(text, @"\{\d\}").Select(match => match.Value).Order());
+
+static string Codes(string search) => string.Join(" ", Language.Search(search).Select(language => language.Code));
+
+var english = Texts("en");
+foreach (var language in Language.All)
+{
+    var texts = Texts(language.Code);
+    var translation = Translation.Load(language.Code);
+    Check(texts.Keys.SequenceEqual(english.Keys) &&
+          texts.All(text => !string.IsNullOrWhiteSpace(text.Value) && Placeholders(text.Value) == Placeholders(english[text.Key])) &&
+          translation.GetDesktopErrorText(DesktopErrorCode.InvalidFillWait, null, null) == texts["ErrorInvalidFillWait"] &&
+          translation.GetRelayErrorText(RelayErrorCode.AccountSignInFailed, 503) == texts["ErrorAccountSignInFailedFormat"].Replace("{0}", "503") &&
+          (translation.PlayTab != english["PlayTab"] || language.Code == "en"),
+        $"{language.EnglishName} is complete");
+}
+var languageFiles = typeof(Translation).Assembly.GetManifestResourceNames().Where(name => name.StartsWith("Languages.", StringComparison.Ordinal));
+Check(languageFiles.Order().SequenceEqual(Language.All.Select(language => $"Languages.{language.Code}.json").Order()), "every translation file is a listed language");
+var names = Language.All.Skip(1).Select(language => language.EnglishName).ToArray();
+Check(Language.All[0].Code == "en" && names.SequenceEqual(names.Order(StringComparer.OrdinalIgnoreCase)), "English is first and the other languages are sorted by name");
+Check(Codes("") == string.Join(" ", Language.All.Select(language => language.Code)), "an empty search lists every language");
+foreach (var (search, codes) in new[]
+         {
+             ("german", "de"), ("deut", "de"), ("CESTINA", "cs"), ("turkce", "tr"), ("tieng viet", "vi"), ("україн", "uk"), ("УКР", "uk"), ("日本", "ja"),
+             ("한국", "ko"), ("العرب", "ar"), ("farsi", "fa"), ("chinese", "zh zh-hant"), ("chinese trad", "zh-hant"), ("spanish", "es-419 es"),
+             ("ozbek", "uz"), ("azerbaycan", "az"), ("ελλην", "el"), ("  polski ", "pl"), ("pt", "pt"), ("landic", "is"), ("klingon", "")
+         })
+    Check(Codes(search) == codes, $"search \"{search}\" finds {(codes.Length > 0 ? codes : "nothing")}");
+foreach (var (tag, code) in new[]
+         {
+             ("uk-UA", "uk"), ("en-US", "en"), ("zh-CN", "zh"), ("zh-Hans-HK", "zh"), ("zh-Hant-TW", "zh-hant"), ("zh-HK", "zh-hant"), ("nb-NO", "no"), ("nn", "no"),
+             ("es-ES", "es"), ("es", "es"), ("es-MX", "es-419"), ("es-419", "es-419"), ("pt-BR", "pt"), ("sr-Latn-RS", "sr"), ("fil-PH", "fil"), ("de_DE", "de"),
+             ("xh-ZA", null), ("ku-Arab-IQ", null), ("", null), (null, null)
+         })
+    Check(Language.Find(tag)?.Code == code, $"language tag \"{tag}\" means {code ?? "no supported language"}");
+var systemCulture = CultureInfo.CurrentUICulture;
+foreach (var (culture, code) in new[] { ("uk-UA", "uk"), ("ja-JP", "ja"), ("xh-ZA", "en") })
+{
+    CultureInfo.CurrentUICulture = new CultureInfo(culture);
+    var localization = new TranslationService();
+    Check(localization.Language.Code == code && !localization.SetLanguage(new RelaySettings().LanguageCode) && localization.Language.Code == code,
+        $"without a chosen language a {culture} system starts in {code}");
+    Check(localization.SetLanguage("zh-CN") && localization.Language.Code == "zh" && localization.Current.PlayTab == Translation.Load("zh").PlayTab,
+        $"a saved language is used on a {culture} system");
+}
+CultureInfo.CurrentUICulture = systemCulture;
+
 if (OperatingSystem.IsWindows())
 {
     var launcher = Path.Combine(Path.GetFullPath(folder), "ReVerse.Capture.exe");
@@ -114,12 +159,6 @@ foreach (var wait in new[] { -1, ZeroTierHost.MaxFillWaitSeconds + 1 })
         Check(true, "fill wait bounds enforced: " + wait);
     }
 }
-foreach (var language in new TranslationService().AvailableLanguages)
-    Check(!string.IsNullOrWhiteSpace(language.FillWaitLabel) &&
-          !string.IsNullOrWhiteSpace(language.FillWaitTooltip) &&
-          language.GetDesktopErrorText(DesktopErrorCode.InvalidFillWait, null, null) == language.ErrorInvalidFillWait &&
-          !language.ErrorInvalidFillWait.Contains('?'),
-          "fill wait translated: " + language.Code);
 
 Check(!command.Contains("Access__ApiKey", StringComparison.Ordinal), "default launch sets no server API key");
 var generatedKey = ZeroTierHost.GenerateApiKey();
@@ -141,15 +180,6 @@ foreach (var badKey in new[] { "short", new string('a', 129), "0123456789abcdef\
         Check(true, "unsafe or invalid server API key refused: " + badKey.Length);
     }
 }
-foreach (var language in new TranslationService().AvailableLanguages)
-    Check(new[] { language.ServerApiKeyLabel, language.ServerApiKeyPlaceholder, language.ServerApiKeyTooltip,
-              language.HostApiKeyPlaceholder, language.HostApiKeyTooltip, language.GenerateButton,
-              language.GenerateApiKeyTooltip, language.CopyApiKeyTooltip }.All(value => !string.IsNullOrWhiteSpace(value)) &&
-          language.GetRelayErrorText(RelayErrorCode.InvalidServerApiKey, null) == language.ErrorInvalidServerApiKey &&
-          language.GetRelayErrorText(RelayErrorCode.ServerApiKeyRejected, 401) == language.ErrorServerApiKeyRejected &&
-          language.GetRelayErrorText(RelayErrorCode.ServerUnreachable, null) == language.ErrorServerUnreachable &&
-          language.GetDesktopErrorText(DesktopErrorCode.InvalidServerApiKey, null, null) == language.ErrorInvalidHostApiKey,
-          "server API key translated: " + language.Code);
 
 if (OperatingSystem.IsWindows())
 {
