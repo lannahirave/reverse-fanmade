@@ -69,7 +69,7 @@ build-windows:
       $sdkVersion = & dotnet --version
 
       if ($LASTEXITCODE -ne 0) {
-          throw "The .NET SDK required by global.json must be installed on the Windows runner. Found: $((& dotnet --list-sdks) -join '; ')"
+          throw "The .NET 10 SDK must be installed on the Windows runner. Found: $((& dotnet --list-sdks) -join '; ')"
       }
 
       Write-Host "Using .NET SDK: $sdkVersion"

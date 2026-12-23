@@ -1,7 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 RUN apt-get update && apt-get install --yes --no-install-recommends clang zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /source
-COPY global.json ./
 COPY traffic traffic
 COPY backend backend
 RUN dotnet publish backend/ReVerse.Capture.csproj --configuration Release --use-current-runtime \
