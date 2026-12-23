@@ -27,6 +27,7 @@ public sealed class GameSessionRegistry
         public string Id { get; } = Guid.NewGuid().ToString("N");
         public HashSet<string> Reserved { get; } = new(accounts, StringComparer.Ordinal);
         public Dictionary<string, JsonObject> Players { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Bots { get; } = new(StringComparer.Ordinal);
         public string Representative { get; set; } = accounts[0];
         public int Capacity { get; } = capacity;
         public DateTimeOffset Deadline { get; } = deadline;

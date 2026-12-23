@@ -74,6 +74,84 @@ internal static class MatchOrderingTests
         }
     }
 
+    internal static async Task Bots()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "reverse-bots-" + Guid.NewGuid().ToString("N"));
+        using var log = new RequestLog(folder);
+        using var detailed = new DetailedTrafficLog(folder);
+        using var services = new ServiceCollection().AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Relay:Enabled"] = "true" }).Build()).BuildServiceProvider();
+
+        await Queue(3, 0, async (search, sockets, host) =>
+        {
+            await search("bot-1", true);
+            await search("bot-2", true);
+            await Task.Delay(2500);
+            Assert.That(!sockets("bot-1").Seen("offers:created") && !sockets("bot-2").Seen("offers:created"), "bots were matched without a player");
+            Assert.That(!sockets("bot-1").Seen("tickets:timedOut"), "a waiting bot was sent away");
+            await search("ann", false);
+            foreach (var account in new[] { "ann", "bot-1", "bot-2" }) await sockets(account).Until("offers:created");
+            Assert.That(host("ann") == "ann", "the player does not host");
+        });
+        await Queue(2, 1, async (search, sockets, host) =>
+        {
+            await search("bot-1", true);
+            await search("ann", false);
+            await Task.Delay(500);
+            Assert.That(!sockets("ann").Seen("offers:created"), "a bot took a place before another player had time to come");
+            await search("ben", false);
+            await sockets("ben").Until("offers:created");
+            await sockets("ann").Until("offers:created");
+            Assert.That(host("ben") == "ann", "the first player does not host");
+            Assert.That(!sockets("bot-1").Seen("offers:created"), "a bot was preferred to a player");
+        });
+        await Queue(6, 1, async (search, sockets, host) =>
+        {
+            await search("ann", false);
+            await search("bot-1", true);
+            await sockets("ann").Until("offers:created");
+            await sockets("bot-1").Until("offers:created");
+            Assert.That(host("bot-1") == "ann", "the player does not host a small match");
+        });
+
+        async Task Queue(int players, int wait, Func<Func<string, bool, Task>, Func<string, TestSocket>, Func<string, string>, Task> scenario)
+        {
+            var state = new GameState();
+            var hub = new NotificationHub(log, state, detailed);
+            var options = new MatchmakingOptions { ExperimentalSessionProtocol = true, Rulesets = { ["test"] = players },
+                PartialMatchWaitSeconds = wait, TicketLifetimeSeconds = 2 };
+            var signaling = new SignalingOptions { Enabled = false };
+            using var coordinator = new MatchmakingCoordinator(options, hub, new(), signaling, new(signaling), detailed);
+            var endpoints = new MatchmakingEndpoints(coordinator, state, log);
+            var sockets = new Dictionary<string, TestSocket>();
+            var connections = new List<Task>();
+            await coordinator.StartAsync(CancellationToken.None);
+            try
+            {
+                await scenario(async (account, bot) =>
+                {
+                    var socket = sockets[account] = new();
+                    connections.Add(Connect(hub, coordinator, socket, account));
+                    await socket.Until("session_assign");
+                    var request = Request(services, account, new MemoryStream(), bot);
+                    await endpoints.HandleAsync(request);
+                    Assert.That(request.Response.StatusCode == 200, "a ticket was refused");
+                }, account => sockets[account], account =>
+                {
+                    var session = sockets[account].Text("offers:created", "gameSessionId");
+                    return coordinator.SessionRequest(account, account, "/v1/gameSession", "GET", [session], null, new())
+                        ["gameSessions"]![0]!["representative"]!["accountId"]!.GetValue<string>();
+                });
+            }
+            finally
+            {
+                await coordinator.StopAsync(CancellationToken.None);
+                foreach (var socket in sockets.Values) socket.Abort();
+                await Task.WhenAll(connections);
+            }
+        }
+    }
+
     internal static Task Connect(NotificationHub hub, MatchmakingCoordinator coordinator, TestSocket socket, string account)
     {
         var context = new DefaultHttpContext();
@@ -81,12 +159,12 @@ internal static class MatchOrderingTests
         return hub.RunAsync(context, account, () => coordinator.Disconnected(account));
     }
 
-    private static HttpContext Request(IServiceProvider services, string account, Stream response)
+    private static HttpContext Request(IServiceProvider services, string account, Stream response, bool bot = false)
     {
         var body = new JsonObject
         {
             ["rulesetName"] = "test", ["useCrossPlay"] = false, ["groupName"] = "public", ["ticketAttributes"] = new JsonArray(),
-            ["players"] = new JsonArray(new JsonObject { ["accountId"] = account, ["playerAttributes"] = new JsonArray() }),
+            ["players"] = new JsonArray(new JsonObject { ["accountId"] = account, ["playerAttributes"] = bot ? new JsonArray(new JsonObject { ["name"] = "MR", ["type"] = "NUMBER", ["value"] = "2000" }) : new JsonArray() }),
             ["playarea"] = new JsonObject { ["name"] = "local", ["regions"] = new JsonArray(new JsonObject { ["name"] = "lan" }) }
         };
         var context = new DefaultHttpContext { RequestServices = services };
@@ -94,6 +172,7 @@ internal static class MatchOrderingTests
         context.Request.Method = "POST";
         context.Request.Path = "/v1/matchmaking/ticket";
         context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body.ToJsonString()));
+        if (bot) context.Request.Headers["X-Relay-Bot"] = "1";
         context.Response.Body = response;
         return context;
     }
@@ -129,6 +208,14 @@ internal static class MatchOrderingTests
         {
             while (sent.Reader.TryRead(out var message)) messages.Add(message);
             return messages.Any(message => message.Contains(text, StringComparison.Ordinal));
+        }
+
+        internal string Text(string message, string field)
+        {
+            Seen(message);
+            var text = messages.Last(m => m.Contains(message, StringComparison.Ordinal));
+            var start = text.IndexOf($"\"{field}\":\"", StringComparison.Ordinal) + field.Length + 4;
+            return text[start..text.IndexOf('"', start)];
         }
 
         internal async Task Until(string text)

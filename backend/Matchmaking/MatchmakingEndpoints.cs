@@ -50,7 +50,7 @@ public sealed class MatchmakingEndpoints(MatchmakingCoordinator coordinator, Gam
             if (path == "/v1/matchmaking/ticket")
                 response = method switch
                 {
-                    "POST" => coordinator.Submit(account, request),
+                    "POST" => coordinator.Submit(account, request, Header(context, "X-Relay-Bot") == "1"),
                     "DELETE" => coordinator.Cancel(account, Header(context, "X-Be-Ticket-Id")),
                     _ => throw MatchmakingCoordinator.Error(405, "Use POST or DELETE.")
                 };

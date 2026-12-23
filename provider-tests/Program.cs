@@ -90,6 +90,8 @@ internal static class Program
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider silent recipient: {error}"); }
         try { await NetworkTests.RecipientOverflow(); Console.WriteLine("PASS real provider drops only excess game packets and recovers"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider recipient overflow: {error}"); }
+        try { await MatchOrderingTests.Bots(); Console.WriteLine("PASS bots wait for players, never host and leave free places to players"); }
+        catch (Exception error) { failures++; Console.Error.WriteLine($"FAIL bots in the queue: {error}"); }
         try { await MatchOrderingTests.Run(); Console.WriteLine("PASS matches are offered only after the ticket response ends"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL match ordering: {error}"); }
         try { await LeaveTests.Run(); Console.WriteLine("PASS a running match continues when a player leaves, disconnects or goes silent"); }

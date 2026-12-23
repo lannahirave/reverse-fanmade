@@ -60,8 +60,9 @@ public sealed class MatchmakingCoordinator(
         if (detailed is { IsActive: true }) window.AddSince(started);
     }
 
-    private sealed class Ticket(string owner, JsonObject request, long order, DateTimeOffset expires)
+    private sealed class Ticket(string owner, JsonObject request, long order, DateTimeOffset expires, bool bot)
     {
+        public bool Bot { get; } = bot;
         public string Id { get; } = Guid.NewGuid().ToString("N");
         public string Owner { get; } = owner;
         public JsonObject Request { get; } = (JsonObject)request.DeepClone();
@@ -81,7 +82,7 @@ public sealed class MatchmakingCoordinator(
         };
     }
 
-    public JsonObject Submit(string account, JsonObject request)
+    public JsonObject Submit(string account, JsonObject request, bool bot = false)
     {
         var waiting = Stopwatch.GetTimestamp();
         lock (gate)
@@ -107,14 +108,14 @@ public sealed class MatchmakingCoordinator(
             }
             if (registry.Sessions.Values.Any(s => s.Reserved.Contains(account)))
                 throw Error(409, "Leave the current offered/joined session before searching again.");
-            var ticket = new Ticket(account, request, ++order, DateTimeOffset.UtcNow.AddSeconds(options.TicketLifetimeSeconds));
+            var ticket = new Ticket(account, request, ++order, DateTimeOffset.UtcNow.AddSeconds(options.TicketLifetimeSeconds), bot);
             tickets.Add(ticket.Id, ticket);
             QueueChanged(ticket);
             TicketEvent(ticket, "submitted");
             Trace("ticketSubmitted", new JsonObject { ["ticketId"] = ticket.Id, ["account"] = account, ["ruleset"] = ticket.Ruleset,
                 ["queuedTickets"] = tickets.Values.Count(t => t.State == "queued" && t.Ruleset == ticket.Ruleset) });
             Log.ForContext("UserFacing", true).ForContext("TicketId", ticket.Id)
-                .Information("Player is searching for a match. Waiting for compatible players.");
+                .Information(bot ? "Bot is waiting for a match with a player." : "Player is searching for a match. Waiting for compatible players.");
 
             return ticket.Wire();
         }
@@ -481,7 +482,7 @@ public sealed class MatchmakingCoordinator(
     {
         if (!session.ProviderAllocated || !signaling.IsActive(session.Id) || !session.Players.ContainsKey(account)) return false;
         var representative = session.Representative != account ? session.Representative : session.Players
-            .Where(p => p.Key != account)
+            .Where(p => p.Key != account && !session.Bots.Contains(p.Key))
             .OrderBy(p => p.Value["joinTimestamp"]!.GetValue<long>()).ThenBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => p.Key).FirstOrDefault();
         if (representative is null) return false;
@@ -679,11 +680,11 @@ public sealed class MatchmakingCoordinator(
     {
         if (!options.ExperimentalSessionProtocol) return;
         var now = DateTimeOffset.UtcNow;
-        var queue = tickets.Values.Where(t => t.State == "queued" && t.Ready && hub.IsOnline(t.Owner)).OrderBy(t => t.Order).ToArray();
+        var queue = tickets.Values.Where(t => t.State == "queued" && t.Ready && hub.IsOnline(t.Owner)).OrderBy(t => t.Bot).ThenBy(t => t.Order).ToArray();
         var waiting = detailed is { IsActive: true } ? new List<WaitingTicket>() : null;
         foreach (var first in queue)
         {
-            if (first.State != "queued") continue;
+            if (first.State != "queued" || first.Bot) continue;
             if (!options.Rulesets.TryGetValue(first.Ruleset, out var count))
             {
                 waiting?.Add(new(first.Id, first.Owner, first.Ruleset, "ruleset_not_configured", 1, null, 0, 0));
@@ -693,8 +694,14 @@ public sealed class MatchmakingCoordinator(
             var selected = new List<Ticket> { first };
             var regions = Regions(first);
             var fingerprint = Compatibility(first);
-            foreach (var next in queue.Where(t => t.Order > first.Order && t.State == "queued"))
+            foreach (var next in queue.Where(t => (t.Bot || t.Order > first.Order) && t.State == "queued"))
             {
+                if (next.Bot)
+                {
+                    selected.Add(next);
+                    if (selected.Count == count) break;
+                    continue;
+                }
                 if (!JsonNode.DeepEquals(fingerprint, Compatibility(next))) { attributeMismatches++; continue; }
                 var common = Regions(next);
                 common.IntersectWith(regions);
@@ -703,7 +710,8 @@ public sealed class MatchmakingCoordinator(
                 regions = common;
                 if (selected.Count == count) break;
             }
-            if (selected.Count < count && !PartialReady(first.Ruleset, selected.Count, now))
+            var complete = selected.Count == count && (options.PartialMatchWaitSeconds == 0 || !selected.Exists(t => t.Bot));
+            if (!complete && !PartialReady(first.Ruleset, selected.Count, now))
             {
                 waiting?.Add(new(first.Id, first.Owner, first.Ruleset,
                     options.PartialMatchWaitSeconds > 0 && selected.Count >= 2 ? "partial_match_wait" : "more_players_needed",
@@ -711,6 +719,7 @@ public sealed class MatchmakingCoordinator(
                 continue;
             }
             var session = registry.Create(selected.Select(t => t.Owner).ToArray(), selected.Count, DateTimeOffset.UtcNow.AddSeconds(options.JoinLifetimeSeconds));
+            session.Bots.UnionWith(selected.Where(t => t.Bot).Select(t => t.Owner));
             session.UseCrossPlay = first.Request["useCrossPlay"]!.GetValue<bool>();
             var offerId = Guid.NewGuid().ToString("N");
             session.OfferId = offerId;
@@ -765,7 +774,7 @@ public sealed class MatchmakingCoordinator(
     private void Sweep()
     {
         var now = DateTimeOffset.UtcNow;
-        foreach (var ticket in tickets.Values.Where(t => t.State == "queued" && t.Expires <= now))
+        foreach (var ticket in tickets.Values.Where(t => t.State == "queued" && !t.Bot && t.Expires <= now))
         {
             TicketEnded(ticket, "expired");
             QueueChanged(ticket);

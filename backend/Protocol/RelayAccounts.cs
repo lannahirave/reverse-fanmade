@@ -220,5 +220,6 @@ public sealed class RelayAccounts
     public sealed record LoginResult(string AccountId, string Username, string SessionToken, long ExpiresAt, bool Created)
     {
         public bool ImmediateRejoin => true;
+        public bool PublicBots => true;
     }
 }
