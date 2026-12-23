@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Org.BouncyCastle.Tls;
 using Org.BouncyCastle.Tls.Crypto.Impl.BC;
 using ReVerse.Capture.Capturing;
+using ReVerse.Capture.Matchmaking;
 using ReVerse.Capture.Signaling;
 using ReVerse.Traffic;
 
@@ -288,6 +289,84 @@ internal static class NetworkTests
             "faulted and collateral closes name their reason");
     }
 
+    internal static async Task FullMatch(int rounds = 5, int roundMillis = 400)
+    {
+        const string session = "full-match";
+        var options = Room.NewOptions();
+        options.Port = options.PublicPort = FreePort();
+        options.Validate();
+        var directory = new SignalingDirectory(options);
+        var folder = Artifacts();
+        using var log = new RequestLog(folder);
+        using var detailed = new DetailedTrafficLog(folder);
+        using var provider = new SignalingProvider(options, directory, log, detailed, NullLogger<SignalingProvider>.Instance);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, options.Port);
+        var members = Enumerable.Range(1, MatchSize.Maximum).Select(number => new SignalingMember($"player-{number:d25}", 1000u + (uint)number)).ToArray();
+        var expected = (members.Length - 1) * rounds;
+        await provider.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.That(directory.Allocate(session, members[^1].Account, members, DateTimeOffset.UtcNow.AddSeconds(30)), "full match allocation");
+            using var ready = new Barrier(members.Length);
+            var started = Stopwatch.GetTimestamp();
+            var players = members.Select((member, index) => Task.Factory.StartNew(() =>
+            {
+                try
+                {
+                    var credential = Credential.From(directory.Descriptor(session, member.Account)!);
+                    using var client = new ProviderPeer(endpoint, credential);
+                    client.Startup();
+                    client.SendApplication(1, 1, 1, Bytes.Sized(credential.SecretBytes));
+                    Assert.That(client.Application() is { Family: 1, Operation: 1, Qualifier: 2 }, "full match registration reply");
+                    var readiness = client.Application(TimeSpan.FromSeconds(20));
+                    byte[] roster = [.. Bytes.Text(session), 1, .. Bytes.U16((ushort)members.Length),
+                        .. members.SelectMany((other, number) => (byte[])[.. Bytes.Text(other.Account), .. Bytes.U16((ushort)(number + 1)), 2])];
+                    Assert.That(readiness is { Family: 3, Operation: 7, Qualifier: 0x10 }, "full match readiness");
+                    Assert.Bytes(roster, readiness.Body.Span, "full match roster");
+                    Assert.That(ready.SignalAndWait(TimeSpan.FromSeconds(20)), "every player became ready");
+                    if (index == 0) Console.WriteLine($"  {members.Length} players connected in {Stopwatch.GetElapsedTime(started).TotalSeconds:F1} s");
+                    var senders = new HashSet<ushort>();
+                    var count = 0;
+                    var timer = Stopwatch.StartNew();
+                    for (var round = 0; round < rounds; round++)
+                    {
+                        for (var other = 0; other < members.Length; other++)
+                            if (other != index)
+                                client.SendApplication(4, 1, 0x10, Bytes.Route([(ushort)(other + 1)], Bytes.Block(member.Nonce, members[other].Nonce)), descriptor: 0x32);
+                        while (timer.ElapsedMilliseconds < (round + 1) * roundMillis) Take(5);
+                    }
+                    var quiet = Stopwatch.StartNew();
+                    while (count < expected && quiet.ElapsedMilliseconds < 1000) if (Take(50)) quiet.Restart();
+                    ready.SignalAndWait(TimeSpan.FromSeconds(20));
+                    return (Senders: senders.Count, Count: count);
+
+                    bool Take(int wait)
+                    {
+                        if (!client.TryApplication(wait, out var application)) return false;
+                        Assert.That(application is { Family: 4, Operation: 1, Qualifier: 0x10 }, "full match payload");
+                        senders.Add(System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(application.Body.Span[(2 + session.Length)..]));
+                        count++;
+                        return true;
+                    }
+                }
+                catch
+                {
+                    ready.RemoveParticipant();
+                    throw;
+                }
+            }, TaskCreationOptions.LongRunning)).ToArray();
+            var results = await Task.WhenAll(players);
+            Console.WriteLine($"  delivered {results.Sum(r => r.Count)} of {expected * members.Length} packets");
+            Assert.That(results.All(r => r.Senders == members.Length - 1), "every player hears every other player");
+            Assert.That(results.Sum(r => (long)r.Count) >= (long)expected * members.Length * 95 / 100, "a full match loses almost no packets");
+        }
+        finally
+        {
+            directory.Remove(session);
+            await provider.StopAsync(CancellationToken.None);
+        }
+    }
+
     internal static async Task SilentRecipient()
     {
         const string session = "silent-room";
@@ -495,6 +574,9 @@ internal sealed class ProviderPeer : IDisposable
     private readonly HashSet<ulong> received = [];
     private readonly Queue<WireContent> controls = new();
     private readonly Queue<WireApplication> applications = new();
+    private readonly Dictionary<ulong, WireFragment> pending = [];
+    private readonly List<byte> partial = [];
+    private ulong reliableOffset;
     private ulong sequence = 1;
     private readonly Dictionary<int, ulong> offsets = [];
     internal int UnreliableDatagrams { get; private set; }
@@ -569,10 +651,16 @@ internal sealed class ProviderPeer : IDisposable
         return controls.Dequeue();
     }
 
-    internal WireApplication Application()
+    internal WireApplication Application(TimeSpan? limit = null)
     {
-        Until(() => applications.Count != 0);
+        Until(() => applications.Count != 0, limit);
         return applications.Dequeue();
+    }
+
+    internal bool TryApplication(int waitMillis, out WireApplication application)
+    {
+        if (applications.Count == 0) Receive(waitMillis);
+        return applications.TryDequeue(out application!);
     }
 
     internal void NoApplication(TimeSpan duration)
@@ -586,20 +674,20 @@ internal sealed class ProviderPeer : IDisposable
         Assert.That(applications.Count == 0, "unexpected/duplicate real provider application");
     }
 
-    private void Until(Func<bool> condition)
+    private void Until(Func<bool> condition, TimeSpan? limit = null)
     {
         var timer = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.That(timer.Elapsed < TimeSpan.FromSeconds(5), "real provider response deadline exceeded");
+            Assert.That(timer.Elapsed < (limit ?? TimeSpan.FromSeconds(5)), "real provider response deadline exceeded");
             Receive();
         }
     }
 
-    private void Receive()
+    private void Receive(int waitMillis = 80)
     {
         var buffer = new byte[transport.GetReceiveLimit()];
-        var length = transport.Receive(buffer, 0, buffer.Length, 80);
+        var length = transport.Receive(buffer, 0, buffer.Length, waitMillis);
         if (length < 0) return;
         var packet = WirePacket.Parse(buffer.AsMemory(0, length));
         Assert.That(packet.FirstId == serverId && (!packet.IsExtended || packet.SecondId == clientId), "provider directional wire binding");
@@ -617,11 +705,27 @@ internal sealed class ProviderPeer : IDisposable
             if (item is WireControl or WireSettings) controls.Enqueue(item);
             if (item is WireFragment fragment)
             {
-                Assert.That(fragment.Descriptor == 0x42 || fragment.IsFinal, "smoke fixture unexpectedly fragmented");
-                foreach (var application in WireApplication.ParseMany(fragment.Data))
-                    applications.Enqueue(application with { Descriptor = fragment.Descriptor });
+                if (fragment.Descriptor == 0x42) Deliver(fragment.Data, fragment.Descriptor);
+                else
+                {
+                    pending.Add(fragment.Offset, fragment);
+                    while (pending.Remove(reliableOffset, out var next))
+                    {
+                        partial.AddRange(next.Data.Span);
+                        reliableOffset += (ulong)next.Data.Length;
+                        if (!next.IsFinal) continue;
+                        Deliver(partial.ToArray(), next.Descriptor);
+                        partial.Clear();
+                    }
+                }
             }
         }
+    }
+
+    private void Deliver(ReadOnlyMemory<byte> bytes, byte descriptor)
+    {
+        foreach (var application in WireApplication.ParseMany(bytes))
+            applications.Enqueue(application with { Descriptor = descriptor });
     }
 
     private static void InspectUnreliable(ReadOnlySpan<byte> bytes, WirePacket packet, WireFragment fragment)
@@ -673,6 +777,7 @@ internal sealed class LoopbackUdp : DatagramTransport, IDisposable
     {
         Assert.That(IPAddress.IsLoopback(endpoint.Address), "test transport requires loopback");
         socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        socket.ReceiveBufferSize = 1024 * 1024;
         socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         socket.Connect(endpoint);
     }
@@ -681,10 +786,8 @@ internal sealed class LoopbackUdp : DatagramTransport, IDisposable
     public int Receive(byte[] buf, int off, int len, int waitMillis) => Receive(buf.AsSpan(off, len), waitMillis);
     public int Receive(Span<byte> buffer, int waitMillis)
     {
-        socket.ReceiveTimeout = waitMillis;
-        try { return socket.Receive(buffer); }
-        catch (SocketException error) when (error.SocketErrorCode == SocketError.TimedOut) { return -1; }
-        catch (SocketException) { throw new IOException("Loopback UDP receive failed."); }
+        try { return socket.Poll(waitMillis == 0 ? -1 : waitMillis * 1000, SelectMode.SelectRead) ? socket.Receive(buffer) : -1; }
+        catch (SocketException error) { throw new IOException($"Loopback UDP receive failed: {error.SocketErrorCode}."); }
     }
     public void Send(byte[] buf, int off, int len) => Send(buf.AsSpan(off, len));
     public void Send(ReadOnlySpan<byte> buffer)

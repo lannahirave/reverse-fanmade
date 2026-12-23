@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using ReVerse.Capture.Matchmaking;
 
 namespace ReVerse.Capture.Signaling;
 
@@ -22,7 +23,8 @@ public enum DeliveryResult { Queued, Dropped, RecipientLeft, Unavailable }
 
 public sealed class SignalingDirectory(SignalingOptions options)
 {
-    private readonly object gate = new();
+    private const int UsualNumbers = 10;
+    private readonly DirectoryLock gate = new();
     private readonly Dictionary<string, Allocation> sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Peer> identities = new(StringComparer.Ordinal);
     private bool listening;
@@ -45,7 +47,41 @@ public sealed class SignalingDirectory(SignalingOptions options)
             Retired.RemoveAll(entry => entry.Number == peer.Number);
             Retired.Add((peer.Number, peer.Member.Nonce));
         }
-        public List<Peer> Peers { get; } = [];
+
+        private readonly List<Peer> peers = [];
+        private readonly Dictionary<string, Peer> byAccount = new(StringComparer.Ordinal);
+        private readonly HashSet<string> connections = new(StringComparer.Ordinal);
+        private SignalingPeerInfo[]? roster;
+        private bool allConnected;
+
+        public IReadOnlyList<Peer> Peers => peers;
+        public Peer? Find(string account) => byAccount.GetValueOrDefault(account);
+        public bool HasConnection(string connection) => connections.Contains(connection);
+        public bool AllConnected => allConnected || (allConnected = peers.All(p => p.Connection is not null));
+        public IReadOnlyList<SignalingPeerInfo> Roster =>
+            roster ??= peers.Select(p => new SignalingPeerInfo(p.Member.Account, p.Number, p.Member.Nonce)).ToArray();
+
+        public void Add(Peer peer)
+        {
+            peers.Add(peer);
+            byAccount.Add(peer.Member.Account, peer);
+            roster = null;
+            allConnected = false;
+        }
+
+        public void Remove(Peer peer)
+        {
+            peers.Remove(peer);
+            byAccount.Remove(peer.Member.Account);
+            if (peer.Connection is { } connection) connections.Remove(connection);
+            roster = null;
+        }
+
+        public void Connect(Peer peer, string connection)
+        {
+            peer.Connection = connection;
+            connections.Add(connection);
+        }
     }
 
     private sealed class Peer(Allocation allocation, SignalingMember member, ushort number)
@@ -58,19 +94,35 @@ public sealed class SignalingDirectory(SignalingOptions options)
         public byte[] Secret { get; } = Encoding.ASCII.GetBytes(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         public string? Connection { get; set; }
         public Action? DeliveryReady { get; set; }
-        public long DroppedDeliveries { get; set; }
+        public long DroppedDeliveries;
         public int PeakDeliveries { get; set; }
         public bool Registered { get; set; }
-        public DateTimeOffset LastSeen { get; set; } = DateTimeOffset.UtcNow;
+        private long lastSeen = DateTimeOffset.UtcNow.UtcTicks;
+        public DateTimeOffset LastSeen
+        {
+            get => new(Interlocked.Read(ref lastSeen), TimeSpan.Zero);
+            set => Interlocked.Exchange(ref lastSeen, value.UtcTicks);
+        }
         public Channel<SignalingDelivery> Out { get; } = Channel.CreateBounded<SignalingDelivery>(128);
     }
 
-    public bool IsListening { get { lock (gate) return listening; } }
-    public void SetListening(bool value) { lock (gate) listening = value; }
+    private sealed class DirectoryLock
+    {
+        private readonly ReaderWriterLockSlim inner = new();
+
+        public ReadScope Read() { inner.EnterReadLock(); return new(inner); }
+        public WriteScope Write() { inner.EnterWriteLock(); return new(inner); }
+
+        public readonly struct ReadScope(ReaderWriterLockSlim inner) : IDisposable { public void Dispose() => inner.ExitReadLock(); }
+        public readonly struct WriteScope(ReaderWriterLockSlim inner) : IDisposable { public void Dispose() => inner.ExitWriteLock(); }
+    }
+
+    public bool IsListening { get { using (gate.Read()) return listening; } }
+    public void SetListening(bool value) { using (gate.Write()) listening = value; }
 
     public bool Allocate(string session, string representative, IReadOnlyList<SignalingMember> members, DateTimeOffset deadline)
     {
-        lock (gate)
+        using (gate.Write())
         {
             if (!listening) return false;
             if (sessions.ContainsKey(session)) return true;
@@ -83,7 +135,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool Replace(string session, string representative, IReadOnlyList<SignalingMember> members, DateTimeOffset deadline)
     {
-        lock (gate)
+        using (gate.Write())
         {
             if (!listening) return false;
             ValidateMembers(representative, members, allowSingle: true);
@@ -94,22 +146,23 @@ public sealed class SignalingDirectory(SignalingOptions options)
                 if (requested.TryGetValue(peer.Member.Account, out var member) && member.Nonce != peer.Member.Nonce)
                     throw new InvalidDataException("Signaling member nonce changed.");
             var removed = allocation.Peers.Where(peer => !requested.ContainsKey(peer.Member.Account)).ToArray();
-            var added = members.Where(member => allocation.Peers.All(peer => peer.Member.Account != member.Account)).ToArray();
+            var added = members.Where(member => allocation.Find(member.Account) is null).ToArray();
             if (identities.Count - removed.Length + added.Length > options.MaxConnections) return false;
             foreach (var peer in removed)
             {
                 allocation.Retire(peer);
-                allocation.Peers.Remove(peer);
+                allocation.Remove(peer);
                 RemovePeer(peer);
             }
             var used = allocation.Peers.Select(peer => peer.Number).ToHashSet();
+            var numbers = Math.Max(members.Count, UsualNumbers);
             foreach (var member in added)
             {
-                var number = Enumerable.Range(1, 10).Select(value => (ushort)value).Where(value => !used.Contains(value))
+                var number = Enumerable.Range(1, numbers).Select(value => (ushort)value).Where(value => !used.Contains(value))
                     .MinBy(value => allocation.Retired.FindIndex(entry => entry.Number == value));
                 used.Add(number);
                 var peer = new Peer(allocation, member, number);
-                allocation.Peers.Add(peer);
+                allocation.Add(peer);
                 identities.Add(peer.Identity, peer);
             }
             allocation.TopologyPending = added.Length != 0;
@@ -119,14 +172,15 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool Leave(string session, string account, string representative)
     {
-        lock (gate)
+        var wake = new List<Action?>();
+        using (gate.Write())
         {
             if (!sessions.TryGetValue(session, out var allocation) || !Valid(allocation) || !allocation.Active) return false;
-            var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
-            if (peer is null || account == representative || allocation.Peers.All(p => p.Member.Account != representative)) return false;
+            var peer = allocation.Find(account);
+            if (peer is null || account == representative || allocation.Find(representative) is null) return false;
             allocation.Representative = representative;
             allocation.Retire(peer);
-            allocation.Peers.Remove(peer);
+            allocation.Remove(peer);
             RemovePeer(peer);
             allocation.TopologyPending &= allocation.Peers.Any(p => !p.Registered);
             var body = new WireWriter();
@@ -137,19 +191,20 @@ public sealed class SignalingDirectory(SignalingOptions options)
             {
                 if (!remaining.Out.Writer.TryWrite(notice)) continue;
                 remaining.PeakDeliveries = Math.Max(remaining.PeakDeliveries, remaining.Out.Reader.Count);
-                remaining.DeliveryReady?.Invoke();
+                wake.Add(remaining.DeliveryReady);
             }
-            return true;
         }
+        foreach (var ready in wake) ready?.Invoke();
+        return true;
     }
 
     public JsonObject? Descriptor(string session, string account)
     {
-        lock (gate)
+        using (gate.Read())
         {
             if (!listening) return null;
             if (!sessions.TryGetValue(session, out var allocation) || !Valid(allocation)) return null;
-            var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
+            var peer = allocation.Find(account);
             return peer is null ? null : new JsonObject
             {
                 ["endpoints"] = new JsonArray(new JsonObject
@@ -164,16 +219,16 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public byte[]? LookupPsk(byte[] identity)
     {
-        lock (gate)
+        using (gate.Read())
             return TryPeer(identity, out var peer) && Valid(peer.Allocation) ? peer.Psk.ToArray() : null;
     }
 
     public SignalingSnapshot? Attach(byte[] identity, string connection, Action? deliveryReady = null)
     {
-        lock (gate)
+        using (gate.Write())
         {
             if (!TryPeer(identity, out var peer) || !Valid(peer.Allocation) || peer.Connection is not null) return null;
-            peer.Connection = connection;
+            peer.Allocation.Connect(peer, connection);
             peer.DeliveryReady = deliveryReady;
             peer.LastSeen = DateTimeOffset.UtcNow;
             return Snapshot(peer);
@@ -182,22 +237,24 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool Register(string session, string account, string connection, byte[] secret, SignalingDelivery reply)
     {
-        lock (gate)
+        Action? wake;
+        using (gate.Write())
         {
             var peer = Find(session, account, connection);
             if (peer is null || !CryptographicOperations.FixedTimeEquals(peer.Secret, secret)) return false;
             if (!peer.Out.Writer.TryWrite(reply)) { peer.Allocation.Failed = true; return false; }
             peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
-            peer.DeliveryReady?.Invoke();
+            wake = peer.DeliveryReady;
             peer.Registered = true;
             peer.LastSeen = DateTimeOffset.UtcNow;
-            return true;
         }
+        wake?.Invoke();
+        return true;
     }
 
     public bool AllRegistered(string session, string? connection = null)
     {
-        lock (gate)
+        using (gate.Read())
         {
             var allocation = Select(session, connection);
             return allocation is not null && allocation.Peers.All(p => p.Registered);
@@ -206,7 +263,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool Activate(string session, string? connection = null)
     {
-        lock (gate)
+        using (gate.Write())
         {
             var allocation = Select(session, connection);
             if (allocation is null || !allocation.Peers.All(p => p.Registered)) return false;
@@ -224,7 +281,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool Touch(string session, string account, string connection)
     {
-        lock (gate)
+        using (gate.Read())
         {
             var peer = Find(session, account, connection);
             if (peer is null) return false;
@@ -235,54 +292,56 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool IsAlive(string session)
     {
-        lock (gate) return sessions.TryGetValue(session, out var allocation) && Valid(allocation);
+        using (gate.Read()) return sessions.TryGetValue(session, out var allocation) && Valid(allocation);
     }
 
     public bool IsActive(string session)
     {
-        lock (gate) return sessions.TryGetValue(session, out var allocation) && Valid(allocation) && allocation.Active;
+        using (gate.Read()) return sessions.TryGetValue(session, out var allocation) && Valid(allocation) && allocation.Active;
     }
 
     public bool IsAttached(string session, string account, string connection)
-    { lock (gate) return Find(session, account, connection) is not null; }
+    { using (gate.Read()) return Find(session, account, connection) is not null; }
 
     public bool Queue(string session, string account, SignalingDelivery delivery, string? connection = null) =>
         Deliver(session, account, delivery, connection) == DeliveryResult.Queued;
 
     public DeliveryResult Deliver(string session, string account, SignalingDelivery delivery, string? connection = null)
     {
-        lock (gate)
+        Action? wake;
+        using (gate.Read())
         {
             var allocation = Select(session, connection);
             if (allocation is null) return DeliveryResult.Unavailable;
-            var peer = allocation.Peers.SingleOrDefault(p => p.Member.Account == account);
+            var peer = allocation.Find(account);
             if (peer is null) return DeliveryResult.RecipientLeft;
             if (!peer.Registered) return DeliveryResult.Unavailable;
-            if (peer.Out.Writer.TryWrite(delivery))
+            if (!peer.Out.Writer.TryWrite(delivery))
             {
-                peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
-                peer.DeliveryReady?.Invoke();
-                return DeliveryResult.Queued;
-            }
-            if (!delivery.IsReliable)
-            {
-                peer.DroppedDeliveries++;
+                if (delivery.IsReliable)
+                {
+                    allocation.Failed = true;
+                    return DeliveryResult.Unavailable;
+                }
+                Interlocked.Increment(ref peer.DroppedDeliveries);
                 return DeliveryResult.Dropped;
             }
-            allocation.Failed = true;
-            return DeliveryResult.Unavailable;
+            peer.PeakDeliveries = Math.Max(peer.PeakDeliveries, peer.Out.Reader.Count);
+            wake = peer.DeliveryReady;
         }
+        wake?.Invoke();
+        return DeliveryResult.Queued;
     }
 
     public SignalingDelivery? Dequeue(string session, string account, string connection)
     {
-        lock (gate)
+        using (gate.Read())
             return Find(session, account, connection) is { } peer && peer.Out.Reader.TryRead(out var message) ? message : null;
     }
 
     public (int Peak, long Dropped) DeliveryStatus(string session, string account, string connection)
     {
-        lock (gate)
+        using (gate.Read())
         {
             if (Find(session, account, connection) is not { } peer) return default;
             var status = (peer.PeakDeliveries, peer.DroppedDeliveries);
@@ -293,7 +352,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public void Detach(string session, string account, string connection)
     {
-        lock (gate)
+        using (gate.Write())
         {
             var peer = Find(session, account, connection);
             if (peer is not null) peer.Allocation.Failed = true;
@@ -308,7 +367,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public void Remove(string session)
     {
-        lock (gate)
+        using (gate.Write())
         {
             if (sessions.Remove(session, out var allocation)) RemovePeers(allocation);
         }
@@ -322,7 +381,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
         foreach (var member in members.OrderBy(m => m.Account, StringComparer.Ordinal))
         {
             var peer = new Peer(allocation, member, number++);
-            allocation.Peers.Add(peer);
+            allocation.Add(peer);
             identities.Add(peer.Identity, peer);
         }
         return allocation;
@@ -343,8 +402,8 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     private static void ValidateMembers(string representative, IReadOnlyList<SignalingMember> members, bool allowSingle = false)
     {
-        var minimum = allowSingle ? 1 : 2;
-        if (members.Count < minimum || members.Count > 10
+        var minimum = allowSingle ? 1 : MatchSize.Minimum;
+        if (members.Count < minimum || members.Count > MatchSize.Maximum
             || members.Select(m => m.Account).Distinct().Count() != members.Count
             || !members.Any(m => m.Account == representative)) throw new InvalidDataException("Invalid signaling membership.");
     }
@@ -353,31 +412,30 @@ public sealed class SignalingDirectory(SignalingOptions options)
     {
         var now = DateTimeOffset.UtcNow;
         return listening && !allocation.Failed && now < allocation.HardDeadline
-            && (allocation.Active ? allocation.Peers.All(p => p.Connection is not null || now - p.LastSeen < TimeSpan.FromSeconds(options.IdleTimeoutSeconds)) : now < allocation.Deadline);
+            && (allocation.Active ? allocation.AllConnected || allocation.Peers.All(p => p.Connection is not null || now - p.LastSeen < TimeSpan.FromSeconds(options.IdleTimeoutSeconds)) : now < allocation.Deadline);
     }
 
     private Allocation? Select(string session, string? connection)
     {
         if (!sessions.TryGetValue(session, out var allocation) || !Valid(allocation)) return null;
-        if (connection is null || allocation.Peers.Any(peer => peer.Connection == connection)) return allocation;
+        if (connection is null || allocation.HasConnection(connection)) return allocation;
         return null;
     }
 
     private Peer? Find(string session, string account, string connection)
     {
-        var allocation = Select(session, connection);
-        return allocation?.Peers.SingleOrDefault(peer => peer.Member.Account == account && peer.Connection == connection);
+        return Select(session, connection)?.Find(account) is { } peer && peer.Connection == connection ? peer : null;
     }
 
     public SignalingSnapshot? Current(string session, string account, string connection)
     {
-        lock (gate)
+        using (gate.Read())
             return Find(session, account, connection) is { } peer ? Snapshot(peer) : null;
     }
 
     public bool IsRetired(string session, string connection, ushort number)
     {
-        lock (gate)
+        using (gate.Read())
         {
             var allocation = Select(session, connection);
             return allocation is not null && allocation.Retired.Any(entry => entry.Number == number);
@@ -386,7 +444,7 @@ public sealed class SignalingDirectory(SignalingOptions options)
 
     public bool IsRetired(string session, string connection, ushort number, uint nonce)
     {
-        lock (gate)
+        using (gate.Read())
         {
             var allocation = Select(session, connection);
             return allocation is not null && allocation.Retired.Contains((number, nonce));
@@ -401,6 +459,5 @@ public sealed class SignalingDirectory(SignalingOptions options)
     }
 
     private static SignalingSnapshot Snapshot(Peer peer) => new(peer.Allocation.Session, peer.Member.Account,
-        peer.Number, peer.Member.Nonce, peer.Allocation.Peers.Single(p => p.Member.Account == peer.Allocation.Representative).Number,
-        peer.Allocation.Peers.Select(p => new SignalingPeerInfo(p.Member.Account, p.Number, p.Member.Nonce)).ToArray());
+        peer.Number, peer.Member.Nonce, peer.Allocation.Find(peer.Allocation.Representative)!.Number, peer.Allocation.Roster);
 }

@@ -120,7 +120,7 @@ as well and takes precedence.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `Server__PublicHost` | found automatically | Public IP address or host name that players can reach |
-| `Server__Players` | `6` | Players per match, 2 to 10 |
+| `Server__Players` | `6` | Players per match, 2 to 50 |
 | `Server__FillWaitSeconds` | `15` | Seconds to wait before a smaller group starts; 0 always waits for the full number |
 | `Access__ApiKey` | created on the first start | Key that players enter in the relay |
 | `Server__Open` | `false` | `true` runs without a key: anyone who knows the address can play |

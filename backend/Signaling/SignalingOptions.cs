@@ -10,7 +10,7 @@ public sealed class SignalingOptions
     public int Port { get; set; } = 5070;
     public string PublicHost { get; set; } = "";
     public int PublicPort { get; set; } = 5070;
-    public int MaxConnections { get; set; } = 32;
+    public int MaxConnections { get; set; } = 128;
     public int HandshakeTimeoutSeconds { get; set; } = 10;
     public int IdleTimeoutSeconds { get; set; } = 90;
     public int MaxSessionSeconds { get; set; } = 7200;

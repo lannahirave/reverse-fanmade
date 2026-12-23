@@ -38,7 +38,7 @@ the host. A VPN must be allowed to communicate as well.
 5. Check **Address for players**. The app fills in an address of this computer,
    preferably from a VPN. Click **Detect** to choose another one, or type an
    address.
-6. Set **Players** to the intended group size, from 2 through 10.
+6. Set **Players** to the intended group size, from 2 through 50.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
    0 to always wait for the full count.
@@ -98,7 +98,7 @@ glibc 2.34 or later. The Avalonia host panel also works on Linux and Steam Deck.
    the folder containing
    `ReVerse.Capture`.
 4. Check **Address for players**. Click **Detect** to choose another one.
-5. Set **Players** to the desired match size from 2 through 10.
+5. Set **Players** to the desired match size from 2 through 50.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
    0 to always wait for the full count.
@@ -133,7 +133,7 @@ export Signaling__RegistrationFieldBIsPeerNumber=true
 ./ReVerse.Capture
 ```
 
-Change `Matchmaking__Rulesets__match_master=2` to a value from 2 through 10
+Change `Matchmaking__Rulesets__match_master=2` to a value from 2 through 50
 when a different match size is needed. Add
 `Matchmaking__PartialMatchWaitSeconds=15` to let a smaller group of at least
 2 start after the search has been unchanged for 15 seconds. For a public address or

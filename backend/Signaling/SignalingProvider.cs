@@ -28,7 +28,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         if (!options.Enabled) { Log.ForContext("UserFacing", true).Information("Player connection support is disabled in settings."); return; }
         host = new DtlsUdpHost(IPAddress.Parse(options.BindAddress), options.Port, options.MaxConnections,
             options.HandshakeTimeoutSeconds, directory.LookupPsk,
-            (_, _, _) => { }, HostStage,
+            (_, _, _) => { }, HostStage, queueCapacity: 128,
             datagramLog: (direction, remote, bytes) =>
             {
                 if (udp is not { Enabled: true } && !detailed.IsActive) return;

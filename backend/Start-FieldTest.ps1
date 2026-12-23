@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$PublicHost,
     [ValidateRange(1, 65535)][int]$UdpPort = 5070,
     [ValidateRange(1, 65535)][int]$PublicPort = 5070,
-    [ValidateRange(2, 10)][int]$Players = 2,
+    [ValidateRange(2, 50)][int]$Players = 2,
     [string]$HttpUrl = 'http://127.0.0.1:6080',
     [switch]$ObserveOnly,
     [switch]$PeerDiagnostics,

@@ -163,9 +163,10 @@ catch (ArgumentOutOfRangeException)
     Check(true, "match size lower bound enforced");
 }
 
+Check(BackendCommand.Build(folder, "10.205.138.26", 50).Contains("match_master=50"), "fifty players are accepted");
 try
 {
-    BackendCommand.Build(folder, "10.205.138.26", 11);
+    BackendCommand.Build(folder, "10.205.138.26", 51);
     Check(false, "match size upper bound enforced");
 }
 catch (ArgumentOutOfRangeException)

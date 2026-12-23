@@ -144,7 +144,7 @@ The exact firewall command depends on the distribution.
 4. Click **Browse** and select the folder containing `ReVerse.Capture.exe`.
 5. Check **Address for players**. Click **Detect** to choose from the addresses
    of this computer, or enter a public address or host name.
-6. Set **Players** to the intended group size, from 2 through 10.
+6. Set **Players** to the intended group size, from 2 through 50.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
    0 to always wait for the full count.
@@ -193,7 +193,7 @@ $env:Access__ApiKey="replace-with-a-long-random-key"
 
 Omit `Access__ApiKey` to run without a server API key.
 
-Change `match_master` to the intended group size from 2 through 10. For
+Change `match_master` to the intended group size from 2 through 50. For
 a public address or host name that does not belong to this computer itself, set
 `ASPNETCORE_URLS` to `http://0.0.0.0:6080` and only `Signaling__PublicHost` to
 that address.
@@ -208,7 +208,7 @@ that address.
    the folder containing `ReVerse.Capture`.
 4. Check **Address for players**. Click **Detect** to choose from the addresses
    of this computer, or enter a public address or host name.
-5. Set **Players** to the intended group size, from 2 through 10.
+5. Set **Players** to the intended group size, from 2 through 50.
    **Fill wait** (default 15 seconds) lets a smaller group of at least 2 start
    once nobody has joined or left the search for that many seconds; set it to
    0 to always wait for the full count.
@@ -253,7 +253,7 @@ export Signaling__RegistrationFieldBIsPeerNumber=true
 ```
 
 Change `Matchmaking__Rulesets__match_master=2` to the desired size from 2
-through 10. For a public address or host name that does not belong to this
+through 50. For a public address or host name that does not belong to this
 computer itself, set `ASPNETCORE_URLS="http://0.0.0.0:6080"` and only
 `Signaling__PublicHost` to that address.
 

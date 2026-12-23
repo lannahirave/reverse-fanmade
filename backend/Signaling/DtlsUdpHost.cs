@@ -103,7 +103,7 @@ public sealed class DtlsUdpHost : IAsyncDisposable
 
                 listener.ExclusiveAddressUse = true;
                 listener.SendTimeout = 1000;
-                listener.ReceiveBufferSize = 256 * 1024;
+                listener.ReceiveBufferSize = 4 * 1024 * 1024;
                 if (bindEndPoint.AddressFamily == AddressFamily.InterNetworkV6)
                     listener.DualMode = false;
                 listener.Bind(bindEndPoint);

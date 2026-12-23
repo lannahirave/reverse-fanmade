@@ -165,7 +165,7 @@
                     <TextBlock Text="?" Classes="help-glyph" />
                   </Border>
                 </StackPanel>
-                <NumericUpDown x:Name="PlayersEntry" Classes="form-field" Minimum="2" Maximum="10" Increment="1" FormatString="0" ValueChanged="OnPlayerCountChanged" />
+                <NumericUpDown x:Name="PlayersEntry" Classes="form-field" Increment="1" FormatString="0" ValueChanged="OnPlayerCountChanged" />
               </StackPanel>
               <StackPanel Grid.Column="2" Spacing="0">
                 <StackPanel Orientation="Horizontal">

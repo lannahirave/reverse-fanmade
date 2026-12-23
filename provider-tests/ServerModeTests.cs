@@ -53,7 +53,7 @@ internal static class ServerModeTests
     public static void Problems() => InFolder(folder =>
     {
         Fails(new() { ["Server:Enabled"] = "true" }, "Server:PublicHost");
-        Fails(new() { ["Server:Enabled"] = "true", ["Server:Players"] = "11" }, "Server:Players");
+        Fails(new() { ["Server:Enabled"] = "true", ["Server:Players"] = "51" }, "Server:Players");
         Fails(new() { ["Server:Enabled"] = "true", ["Server:HttpPort"] = "0" }, "ports");
         File.WriteAllText(Path.Combine(folder, "taken"), "");
         Fails(new() { ["Server:Enabled"] = "true", ["Server:PublicHost"] = "203.0.113.5", ["Server:DataDirectory"] = "taken" }, "cannot be written");

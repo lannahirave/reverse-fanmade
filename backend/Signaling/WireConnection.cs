@@ -29,7 +29,8 @@ public sealed class WireConnection
     private readonly Action<ReadOnlyMemory<byte>>? _send;
     private readonly TimeProvider _time;
     private readonly TimeSpan _retryAfter;
-    private SortedDictionary<ulong, byte[]> _received = new();
+    private readonly Dictionary<ulong, byte[]> _received = new();
+    private List<WireAckRange> _receivedRanges = [];
     private Dictionary<int, ChannelState> _channels = new();
     private readonly Dictionary<int, ulong> _outgoingOffsets = new();
     private readonly SortedDictionary<ulong, Retained> _retained = new();
@@ -101,39 +102,40 @@ public sealed class WireConnection
             foreach (ulong sequence in _retained.Keys)
                 if (ack.Ranges.Any(r => sequence >= r.Low && sequence <= r.High)) acknowledged.Add(sequence);
         }
-        var channels = _channels.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+        var channels = new Dictionary<int, ChannelState>(_channels);
+        var changed = new HashSet<int>();
         var applications = new List<WireApplication>();
         foreach (var fragment in packet.Contents.OfType<WireFragment>())
         {
             ValidateChannel(fragment.Channel);
-            if (!channels.TryGetValue(fragment.Channel, out var channel))
-                channels.Add(fragment.Channel, channel = new());
-            channel.Accept(fragment, applications, _limits);
+            if (changed.Add(fragment.Channel))
+                channels[fragment.Channel] = channels.TryGetValue(fragment.Channel, out var current) ? current.Clone() : new();
+            channels[fragment.Channel].Accept(fragment, applications, _limits);
         }
 
         if (applications.Count > _limits.MaxApplicationRecords) throw new WireFormatException("Too many delivered applications.");
 
-        var received = new SortedDictionary<ulong, byte[]>(_received) { [packet.Sequence] = digest };
-        ulong floor = _receiveFloor;
-        while (received.Count > _limits.MaxReceivedPackets)
-        {
-            ulong oldest = received.First().Key;
-            received.Remove(oldest);
-            floor = oldest + 1;
-        }
+        var ranges = new List<WireAckRange>(_receivedRanges);
+        AddSequence(ranges, packet.Sequence);
+        ulong? expired = _received.Count >= _limits.MaxReceivedPackets ? RemoveOldest(ranges) : null;
 
         string local = LocalId ?? packet.SecondId!;
         string remote = RemoteId ?? packet.FirstId;
         WireDatagram? response = null;
         if (_ackPending || eliciting)
-            response = BuildPacket([BuildAcknowledgment(received, 0)], packet.IsExtended ? (byte)0x80 : (byte)0x40,
+            response = BuildPacket([BuildAcknowledgment(ranges, 0)], packet.IsExtended ? (byte)0x80 : (byte)0x40,
                 _nextSequence, local, remote);
 
         LocalId = local;
         RemoteId = remote;
         _channels = channels;
-        _received = received;
-        _receiveFloor = floor;
+        _received.Add(packet.Sequence, digest);
+        _receivedRanges = ranges;
+        if (expired is { } oldest)
+        {
+            _received.Remove(oldest);
+            _receiveFloor = oldest + 1;
+        }
         var roundTrips = new List<TimeSpan>();
         foreach (ulong sequence in acknowledged)
         {
@@ -271,7 +273,7 @@ public sealed class WireConnection
     {
         if (_received.Count == 0) return null;
         EnsureBound();
-        var result = BuildPacket([BuildAcknowledgment(_received, delay)], packetClass, _nextSequence, LocalId!, RemoteId!);
+        var result = BuildPacket([BuildAcknowledgment(_receivedRanges, delay)], packetClass, _nextSequence, LocalId!, RemoteId!);
         _nextSequence++;
         _ackPending = false;
         Emit(result);
@@ -285,24 +287,39 @@ public sealed class WireConnection
         return ack is null ? Array.Empty<WireDatagram>() : new[] { ack };
     }
 
-    private WireAcknowledgment BuildAcknowledgment(SortedDictionary<ulong, byte[]> history, uint delay)
+    private WireAcknowledgment BuildAcknowledgment(List<WireAckRange> received, uint delay)
     {
-        var ranges = new List<WireAckRange>();
-        foreach (ulong sequence in history.Keys.Reverse())
-        {
-            if (ranges.Count > 0 && ranges[^1].Low > 0 && sequence == ranges[^1].Low - 1)
-                ranges[^1] = ranges[^1] with { Low = sequence };
-            else
-            {
-                if (ranges.Count == _limits.MaxAckRanges) break;
-                ranges.Add(new(sequence, sequence));
-            }
-        }
+        var ranges = received.GetRange(Math.Max(0, received.Count - _limits.MaxAckRanges), Math.Min(received.Count, _limits.MaxAckRanges));
+        ranges.Reverse();
         return new(ranges.AsReadOnly(), delay);
     }
 
+    private static void AddSequence(List<WireAckRange> ranges, ulong sequence)
+    {
+        int next = ranges.Count;
+        while (next > 0 && ranges[next - 1].Low > sequence) next--;
+        bool extendsPrevious = next > 0 && ranges[next - 1].High + 1 == sequence;
+        bool extendsNext = next < ranges.Count && ranges[next].Low == sequence + 1;
+        if (extendsPrevious && extendsNext)
+        {
+            ranges[next - 1] = new(ranges[next - 1].Low, ranges[next].High);
+            ranges.RemoveAt(next);
+        }
+        else if (extendsPrevious) ranges[next - 1] = new(ranges[next - 1].Low, sequence);
+        else if (extendsNext) ranges[next] = new(sequence, ranges[next].High);
+        else ranges.Insert(next, new(sequence, sequence));
+    }
+
+    private static ulong RemoveOldest(List<WireAckRange> ranges)
+    {
+        var (low, high) = ranges[0];
+        if (low == high) ranges.RemoveAt(0);
+        else ranges[0] = new(low + 1, high);
+        return low;
+    }
+
     private IReadOnlyList<WireContent> WithPendingAck(IReadOnlyList<WireContent> contents) =>
-        _ackPending && _received.Count > 0 ? new WireContent[] { BuildAcknowledgment(_received, 0) }.Concat(contents).ToArray() : contents;
+        _ackPending && _received.Count > 0 ? new WireContent[] { BuildAcknowledgment(_receivedRanges, 0) }.Concat(contents).ToArray() : contents;
 
     private WireDatagram BuildPacket(IReadOnlyList<WireContent> contents, byte packetClass, ulong sequence, string local, string remote)
     {

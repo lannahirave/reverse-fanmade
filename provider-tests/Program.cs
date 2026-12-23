@@ -13,6 +13,7 @@ internal static class Program
             return 0;
         }
         if (args is ["--leave-tests"]) { LeaveTests.Directory(); await LeaveTests.Run(); Console.WriteLine("PASS players leaving a running match"); return 0; }
+        if (args is ["--full-match-tests"]) { await NetworkTests.FullMatch(); Console.WriteLine("PASS full match"); return 0; }
         if (args is ["--http-probe"]) return await NetworkTests.HttpProbe();
         if (args is ["--emote-tests"])
         {
@@ -83,6 +84,8 @@ internal static class Program
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real peer diagnostics: {error}"); }
         try { await NetworkTests.Timing(); Console.WriteLine("PASS real provider connection, forwarding and close timing"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider timing: {error}"); }
+        try { await NetworkTests.FullMatch(); Console.WriteLine("PASS real provider connects a full match and every player hears every other player"); }
+        catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider full match: {error}"); }
         try { await NetworkTests.SilentRecipient(); Console.WriteLine("PASS real provider keeps the session when a recipient goes silent under load"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider silent recipient: {error}"); }
         try { await NetworkTests.RecipientOverflow(); Console.WriteLine("PASS real provider drops only excess game packets and recovers"); }
@@ -95,7 +98,7 @@ internal static class Program
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider lifecycle: {error}"); }
         try { await NetworkTests.NegativeControls(); Console.WriteLine("PASS real DTLS negative controls send zero without gate 5 or readiness"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real negative controls: {error}"); }
-        Console.WriteLine($"Provider contracts: {tests.Length + 11 - failures} passed, {failures} failed.");
+        Console.WriteLine($"Provider contracts: {tests.Length + 12 - failures} passed, {failures} failed.");
         return failures == 0 ? 0 : 1;
     }
 }

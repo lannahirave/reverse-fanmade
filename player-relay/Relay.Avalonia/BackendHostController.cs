@@ -8,6 +8,8 @@ public static class BackendCommand
 {
     public static string EntryName => OperatingSystem.IsWindows() ? "ReVerse.Capture.exe" : "ReVerse.Capture";
 
+    public const int MinPlayers = 2;
+    public const int MaxPlayers = 50;
     public const int MaxFillWaitSeconds = 100;
 
     public static string Build(string backendFolder, string address, int players, bool udpLoggingAllowed = false, int fillWaitSeconds = 0,
@@ -16,7 +18,7 @@ public static class BackendCommand
         var folder = Path.GetFullPath(backendFolder.Trim().Trim('"'));
         var host = HostAddress.Validate(address);
         var apiKey = ValidateApiKey(serverApiKey);
-        if (players is < 2 or > 10)
+        if (players is < MinPlayers or > MaxPlayers)
             throw new DesktopArgumentOutOfRangeException(DesktopErrorCode.InvalidPlayerCount, nameof(players));
         if (fillWaitSeconds is < 0 or > MaxFillWaitSeconds)
             throw new DesktopArgumentOutOfRangeException(DesktopErrorCode.InvalidFillWait, nameof(fillWaitSeconds));

@@ -35,7 +35,7 @@ HOST SETUP
    ReVerse.Capture.exe on Windows or ReVerse.Capture on Linux.
 7. Check ADDRESS FOR PLAYERS. Click DETECT to choose from the addresses of this
    computer, or enter a public address or host name.
-8. Set PLAYERS to the exact number of people joining, from 2 through 10.
+8. Set PLAYERS to the exact number of people joining, from 2 through 50.
 9. Click START BACKEND. Keep the backend window open while playing.
 
 Starting the backend automatically fills BACKEND SERVER in the host's Player

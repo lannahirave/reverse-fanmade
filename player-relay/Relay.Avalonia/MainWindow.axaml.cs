@@ -53,7 +53,9 @@ public sealed partial class MainWindow : Window
         LanguageSelector.LanguagePicked += OnLanguagePicked;
         localization.LanguageChanged += OnLanguageChanged;
         LaunchOptionsEntry.Text = LaunchOptions;
-        PlayersEntry.Value = 2;
+        PlayersEntry.Minimum = BackendCommand.MinPlayers;
+        PlayersEntry.Maximum = BackendCommand.MaxPlayers;
+        PlayersEntry.Value = BackendCommand.MinPlayers;
         FillWaitEntry.Value = 15;
         Closed += (_, _) => StopForShutdown();
         LoadSettings();
@@ -257,7 +259,7 @@ public sealed partial class MainWindow : Window
             BackendEntry.Text = settings.BackendAddress;
             HostFolderEntry.Text = settings.BackendFolder;
             HostAddressEntry.Text = settings.HostAddress;
-            PlayersEntry.Value = Math.Clamp(settings.BackendPlayers, 2, 10);
+            PlayersEntry.Value = Math.Clamp(settings.BackendPlayers, BackendCommand.MinPlayers, BackendCommand.MaxPlayers);
             FillWaitEntry.Value = Math.Clamp(settings.BackendFillWaitSeconds, 0, BackendCommand.MaxFillWaitSeconds);
         }
         catch (Exception exception)

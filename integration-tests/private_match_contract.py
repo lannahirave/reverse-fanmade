@@ -40,7 +40,7 @@ def main():
 
         for bad in ({}, {'gameSession': {}}, {'gameSession': []}, {'gameSession': [{}, {}]},
                     {'gameSession': {'maxPlayers': 1, 'member': {'players': [{'accountId': outsider['id']}]}}},
-                    {'gameSession': {'maxPlayers': 11, 'member': {'players': [{'accountId': outsider['id']}]}}},
+                    {'gameSession': {'maxPlayers': 51, 'member': {'players': [{'accountId': outsider['id']}]}}},
                     {'gameSession': {'maxPlayers': 2, 'member': {'players': []}}},
                     {'gameSession': {'maxPlayers': 2, 'member': {'players': [{'accountId': guest['id']}]}}},
                     {'gameSession': {'maxPlayers': 2, 'member': {'players': [{'accountId': outsider['id']}]}, 'bogus': 1}},

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Memory;
+using ReVerse.Capture.Matchmaking;
 using Serilog;
 
 namespace ReVerse.Capture.Configuration;
@@ -18,7 +19,7 @@ public sealed class ServerOptions
 
     public void Validate()
     {
-        if (Players is < 2 or > 10) throw new ArgumentException("Server:Players must be between 2 and 10.");
+        if (Players is < MatchSize.Minimum or > MatchSize.Maximum) throw new ArgumentException($"Server:Players must be between {MatchSize.Minimum} and {MatchSize.Maximum}.");
         if (FillWaitSeconds is < 0 or > 100) throw new ArgumentException("Server:FillWaitSeconds must be between 0 and 100.");
         if (HttpPort is < 1 or > 65535 || UdpPort is < 1 or > 65535) throw new ArgumentException("Server ports must be between 1 and 65535.");
         if (string.IsNullOrWhiteSpace(DataDirectory)) throw new ArgumentException("Server:DataDirectory cannot be blank.");

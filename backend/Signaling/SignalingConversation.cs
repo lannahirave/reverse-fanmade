@@ -1,4 +1,5 @@
 using ReVerse.Capture.Logging;
+using ReVerse.Capture.Matchmaking;
 using System.Text;
 using System.Text.Json.Nodes;
 using ReVerse.Traffic;
@@ -165,7 +166,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         var input = new WireReader(body, ushort.MaxValue);
         var count = input.ReadUInt16();
         audit = audit with { DestinationCount = count };
-        if (count is 0 or > 10) throw new WireFormatException("Invalid destination count.");
+        if (count is 0 or > MatchSize.Maximum) throw new WireFormatException("Invalid destination count.");
         var destinations = new HashSet<ushort>();
         for (var i = 0; i < count; i++)
             if (!destinations.Add(input.ReadUInt16())) throw new WireFormatException("Duplicate destination.");

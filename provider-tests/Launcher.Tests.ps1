@@ -57,7 +57,7 @@ try {
         & $launcherPath -PublicHost '127.0.0.1' -NegativeControlReply $launcherReply -WarningAction SilentlyContinue
         Assert-Launcher ($global:fieldTestLauncherMock.Observed.Negative -eq [string]$launcherReply) 'Negative-control selection was lost'
     }
-    foreach ($launcherInvalid in @(@{ NegativeControlReply = 20 }, @{ Reply19 = 0 }, @{ Reply21 = 0 }, @{ Players = 1 }, @{ Players = 11 }, @{ NegativeControlReply = 19; ObserveOnly = $true })) {
+    foreach ($launcherInvalid in @(@{ NegativeControlReply = 20 }, @{ Reply19 = 0 }, @{ Reply21 = 0 }, @{ Players = 1 }, @{ Players = 51 }, @{ NegativeControlReply = 19; ObserveOnly = $true })) {
         $global:fieldTestLauncherMock.Observed = $null
         $launcherRejected = $false
         try { & $launcherPath -PublicHost '127.0.0.1' @launcherInvalid -WarningAction SilentlyContinue }

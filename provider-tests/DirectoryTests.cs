@@ -106,17 +106,17 @@ internal static class DirectoryTests
     internal static void Bounds()
     {
         var options = Room.NewOptions();
-        options.MaxConnections = 10;
+        options.MaxConnections = 50;
         var directory = new SignalingDirectory(options);
         directory.SetListening(true);
         var deadline = DateTimeOffset.UtcNow.AddMinutes(1);
         IReadOnlyList<SignalingMember>[] invalid =
         [[], [new("carol", 1)], [new("carol", 1), new("carol", 2)], [new("alice", 1), new("bob", 2)],
-            Enumerable.Range(0, 11).Select(i => new SignalingMember(i == 0 ? "carol" : $"p{i}", (uint)i)).ToArray()];
+            Enumerable.Range(0, 51).Select(i => new SignalingMember(i == 0 ? "carol" : $"p{i}", (uint)i)).ToArray()];
         foreach (var members in invalid)
             Assert.Throws<InvalidDataException>(() => directory.Allocate("bad", "carol", members, deadline), "invalid membership accepted");
-        var ten = Enumerable.Range(0, 10).Select(i => new SignalingMember(i == 0 ? "carol" : $"p{i}", (uint)i)).ToArray();
-        Assert.That(directory.Allocate("full", "carol", ten, deadline), "10 actual members rejected");
+        var full = Enumerable.Range(0, 50).Select(i => new SignalingMember(i == 0 ? "carol" : $"p{i}", (uint)i)).ToArray();
+        Assert.That(directory.Allocate("full", "carol", full, deadline), "50 actual members rejected");
         Assert.That(!directory.Allocate("overflow", "carol", Room.Members, deadline), "capacity exceeded");
         Assert.That(directory.Descriptor("overflow", "alice") is null, "partial allocation leaked");
         Assert.That(directory.IsAlive("full"), "capacity rejection damaged existing allocation");

@@ -381,7 +381,7 @@ public sealed class MatchmakingCoordinator(
         else if (request.ContainsKey("regions")) throw Error(400, "Invalid region.");
         var capacity = request["maxPlayers"]?.GetValue<int>()
             ?? throw Error(400, "maxPlayers is required.");
-        if (capacity is < 2 or > 10) throw Error(400, "maxPlayers must be 2..10 players.");
+        if (capacity is < MatchSize.Minimum or > MatchSize.Maximum) throw Error(400, $"maxPlayers must be {MatchSize.Minimum}..{MatchSize.Maximum} players.");
         var spectators = request["maxSpectators"]?.GetValue<int>() ?? 0;
         if (spectators is < 0 or > 10) throw Error(400, "maxSpectators must be 0..10.");
         var member = request["member"] as JsonObject ?? throw Error(400, "member is required.");

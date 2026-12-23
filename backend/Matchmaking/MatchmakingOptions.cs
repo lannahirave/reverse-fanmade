@@ -20,7 +20,7 @@ public sealed class MatchmakingOptions
         if (PartialMatchWaitSeconds is < 0 or > 600
             || PartialMatchWaitSeconds > 0 && PartialMatchWaitSeconds >= TicketLifetimeSeconds)
             throw new ArgumentException("PartialMatchWaitSeconds must be 0 (disabled) or shorter than TicketLifetimeSeconds.");
-        if (Rulesets.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is < 2 or > 10))
-            throw new ArgumentException("Each explicit matchmaking ruleset needs 2..10 players.");
+        if (Rulesets.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is < MatchSize.Minimum or > MatchSize.Maximum))
+            throw new ArgumentException($"Each explicit matchmaking ruleset needs {MatchSize.Minimum}..{MatchSize.Maximum} players.");
     }
 }
