@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "در حال جستجوی نشانی‌ها…",
   "AddressVpnFormat": "{0}: برای بازیکنان همان VPN",
   "AddressLanFormat": "{0}: فقط برای بازیکنان شبکه خانگی شما",
+  "AddressMissingFormat": "{0} اکنون نشانی این کامپیوتر نیست. نشانی فعلی را با {1} انتخاب کنید.",
   "SelectBackendFolderDialogTitle": "پوشه سرور را انتخاب کنید",
   "BackendFolderMissingFormat": "{0} در این پوشه پیدا نشد.",
   "RelayStartErrorSuffix": "نشانی سرور را بررسی کنید و مطمئن شوید پورت‌های 5080 و 5081 آزادند.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "正在查找地址…",
   "AddressVpnFormat": "{0}：供同一 VPN 中的玩家使用",
   "AddressLanFormat": "{0}：仅供你家庭网络中的玩家使用",
+  "AddressMissingFormat": "{0} 目前不是这台电脑的地址。请用“{1}”选择当前地址。",
   "SelectBackendFolderDialogTitle": "选择后端文件夹",
   "BackendFolderMissingFormat": "在此文件夹中未找到 {0}。",
   "RelayStartErrorSuffix": "请检查服务器地址，并确保端口 5080 和 5081 空闲。",

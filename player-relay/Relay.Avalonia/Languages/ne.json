@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ठेगानाहरू खोजिँदै…",
   "AddressVpnFormat": "{0}: उही VPN मा भएका खेलाडीका लागि",
   "AddressLanFormat": "{0}: तपाईंको घरको नेटवर्कमा भएका खेलाडीका लागि मात्र",
+  "AddressMissingFormat": "{0} अहिले यो कम्प्युटरको ठेगाना होइन। {1} प्रयोग गरेर हालको ठेगाना छान्नुहोस्।",
   "SelectBackendFolderDialogTitle": "ब्याकइन्ड फोल्डर छान्नुहोस्",
   "BackendFolderMissingFormat": "यो फोल्डरमा {0} भेटिएन।",
   "RelayStartErrorSuffix": "सर्भरको ठेगाना जाँच्नुहोस् र पोर्ट 5080 र 5081 खाली छन् भनी पक्का गर्नुहोस्।",

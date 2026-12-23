@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Суроғаҳо ҷустуҷӯ мешаванд…",
   "AddressVpnFormat": "{0}: барои бозингарони ҳамон VPN",
   "AddressLanFormat": "{0}: танҳо барои бозингарони шабакаи хонагии шумо",
+  "AddressMissingFormat": "{0} ҳоло суроғаи ин компютер нест. Суроғаи ҷориро бо тугмаи {1} интихоб кунед.",
   "SelectBackendFolderDialogTitle": "Ҷузвдони бекендро интихоб кунед",
   "BackendFolderMissingFormat": "Дар ин ҷузвдон {0} ёфт нашуд.",
   "RelayStartErrorSuffix": "Суроғаи серверро санҷед ва боварӣ ҳосил кунед, ки портҳои 5080 ва 5081 озоданд.",

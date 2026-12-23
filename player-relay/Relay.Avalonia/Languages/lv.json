@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Meklē adreses…",
   "AddressVpnFormat": "{0}: spēlētājiem tajā pašā VPN tīklā",
   "AddressLanFormat": "{0}: tikai spēlētājiem jūsu mājas tīklā",
+  "AddressMissingFormat": "{0} pašlaik nav šī datora adrese. Izvēlieties pašreizējo adresi ar pogu {1}.",
   "SelectBackendFolderDialogTitle": "Izvēlieties servera mapi",
   "BackendFolderMissingFormat": "Šajā mapē nav atrasts: {0}.",
   "RelayStartErrorSuffix": "Pārbaudiet servera adresi un pārliecinieties, ka porti 5080 un 5081 ir brīvi.",

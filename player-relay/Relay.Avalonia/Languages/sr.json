@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Тражење адреса…",
   "AddressVpnFormat": "{0}: за играче у истом VPN-у",
   "AddressLanFormat": "{0}: само за играче у вашој кућној мрежи",
+  "AddressMissingFormat": "{0} тренутно није адреса овог рачунара. Изаберите тренутну адресу дугметом {1}.",
   "SelectBackendFolderDialogTitle": "Изаберите фасциклу бекенда",
   "BackendFolderMissingFormat": "{0} није пронађен у овој фасцикли.",
   "RelayStartErrorSuffix": "Проверите адресу сервера и да ли су портови 5080 и 5081 слободни.",

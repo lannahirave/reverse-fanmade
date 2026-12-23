@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "កំពុងស្វែងរកអាសយដ្ឋាន…",
   "AddressVpnFormat": "{0}: សម្រាប់អ្នកលេងក្នុង VPN ដូចគ្នា",
   "AddressLanFormat": "{0}: សម្រាប់តែអ្នកលេងក្នុងបណ្តាញផ្ទះរបស់អ្នក",
+  "AddressMissingFormat": "{0} មិនមែនជាអាសយដ្ឋានរបស់កុំព្យូទ័រនេះទេនៅពេលនេះ។ ជ្រើសរើសអាសយដ្ឋានបច្ចុប្បន្នដោយប្រើ {1}។",
   "SelectBackendFolderDialogTitle": "ជ្រើសថតម៉ាស៊ីនមេ",
   "BackendFolderMissingFormat": "រកមិនឃើញ {0} ក្នុងថតនេះទេ។",
   "RelayStartErrorSuffix": "ពិនិត្យអាសយដ្ឋានម៉ាស៊ីនមេ ហើយប្រាកដថាច្រក 5080 និង 5081 នៅទំនេរ។",

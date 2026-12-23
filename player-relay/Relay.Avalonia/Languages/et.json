@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Aadresside otsimine…",
   "AddressVpnFormat": "{0}: sama VPN-i mängijatele",
   "AddressLanFormat": "{0}: ainult sinu koduvõrgu mängijatele",
+  "AddressMissingFormat": "{0} ei ole praegu selle arvuti aadress. Vali praegune aadress nupuga {1}.",
   "SelectBackendFolderDialogTitle": "Vali serveri kaust",
   "BackendFolderMissingFormat": "Sellest kaustast ei leitud faili {0}.",
   "RelayStartErrorSuffix": "Kontrolli serveri aadressi ja veendu, et pordid 5080 ja 5081 on vabad.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Se caută adrese…",
   "AddressVpnFormat": "{0}: pentru jucătorii din același VPN",
   "AddressLanFormat": "{0}: doar pentru jucătorii din rețeaua ta de acasă",
+  "AddressMissingFormat": "{0} nu este acum o adresă a acestui calculator. Alege adresa actuală cu {1}.",
   "SelectBackendFolderDialogTitle": "Selectează folderul backend",
   "BackendFolderMissingFormat": "{0} nu a fost găsit în acest folder.",
   "RelayStartErrorSuffix": "Verifică adresa serverului și asigură-te că porturile 5080 și 5081 sunt libere.",

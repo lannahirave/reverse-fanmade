@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "جارٍ البحث عن العناوين…",
   "AddressVpnFormat": "{0}: للاعبين في شبكة VPN نفسها",
   "AddressLanFormat": "{0}: للاعبين في شبكتك المنزلية فقط",
+  "AddressMissingFormat": "{0} ليس عنوانًا لهذا الكمبيوتر الآن. اختر العنوان الحالي بالزر {1}.",
   "SelectBackendFolderDialogTitle": "اختر مجلد الخادم",
   "BackendFolderMissingFormat": "لم يتم العثور على {0} في هذا المجلد.",
   "RelayStartErrorSuffix": "تحقق من عنوان الخادم وتأكد من أن المنفذين 5080 و 5081 غير مشغولين.",

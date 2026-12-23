@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "വിലാസങ്ങൾ തിരയുന്നു…",
   "AddressVpnFormat": "{0}: അതേ VPN-ലുള്ള കളിക്കാർക്ക്",
   "AddressLanFormat": "{0}: നിങ്ങളുടെ വീട്ടിലെ നെറ്റ്‌വർക്കിലുള്ള കളിക്കാർക്ക് മാത്രം",
+  "AddressMissingFormat": "{0} ഇപ്പോൾ ഈ കമ്പ്യൂട്ടറിന്റെ വിലാസമല്ല. {1} ഉപയോഗിച്ച് നിലവിലെ വിലാസം തിരഞ്ഞെടുക്കുക.",
   "SelectBackendFolderDialogTitle": "ബാക്കെൻഡ് ഫോൾഡർ തിരഞ്ഞെടുക്കുക",
   "BackendFolderMissingFormat": "ഈ ഫോൾഡറിൽ {0} കണ്ടെത്തിയില്ല.",
   "RelayStartErrorSuffix": "സെർവർ വിലാസം പരിശോധിച്ച്, 5080, 5081 പോർട്ടുകൾ ഒഴിവാണെന്ന് ഉറപ്പാക്കുക.",

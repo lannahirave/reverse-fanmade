@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "လိပ်စာများ ရှာဖွေနေသည်…",
   "AddressVpnFormat": "{0}: VPN တစ်ခုတည်းရှိ ကစားသမားများအတွက်",
   "AddressLanFormat": "{0}: သင့်အိမ်ကွန်ရက်ရှိ ကစားသမားများအတွက်သာ",
+  "AddressMissingFormat": "{0} သည် ယခု ဤကွန်ပျူတာ၏ လိပ်စာ မဟုတ်ပါ။ {1} ဖြင့် လက်ရှိလိပ်စာကို ရွေးပါ။",
   "SelectBackendFolderDialogTitle": "ဆာဗာ ဖိုဒါကို ရွေးပါ",
   "BackendFolderMissingFormat": "ဤဖိုဒါထဲတွင် {0} ကို မတွေ့ပါ။",
   "RelayStartErrorSuffix": "ဆာဗာလိပ်စာကို စစ်ပြီး ပေါ့တ် 5080 နှင့် 5081 အားနေကြောင်း သေချာပါစေ။",

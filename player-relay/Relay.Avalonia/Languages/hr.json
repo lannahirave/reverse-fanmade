@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Traženje adresa…",
   "AddressVpnFormat": "{0}: za igrače u istom VPN-u",
   "AddressLanFormat": "{0}: samo za igrače u vašoj kućnoj mreži",
+  "AddressMissingFormat": "{0} trenutačno nije adresa ovog računala. Odaberite trenutačnu adresu gumbom {1}.",
   "SelectBackendFolderDialogTitle": "Odaberite mapu backenda",
   "BackendFolderMissingFormat": "Datoteka {0} nije pronađena u ovoj mapi.",
   "RelayStartErrorSuffix": "Provjerite adresu poslužitelja i jesu li portovi 5080 i 5081 slobodni.",

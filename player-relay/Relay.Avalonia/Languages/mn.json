@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Хаяг хайж байна…",
   "AddressVpnFormat": "{0}: нэг VPN доторх тоглогчдод",
   "AddressLanFormat": "{0}: зөвхөн танай гэрийн сүлжээний тоглогчдод",
+  "AddressMissingFormat": "{0} одоо энэ компьютерийн хаяг биш байна. {1} товчоор одоогийн хаягийг сонгоно уу.",
   "SelectBackendFolderDialogTitle": "Бэкенд хавтсыг сонгоно уу",
   "BackendFolderMissingFormat": "Энэ хавтаснаас {0} олдсонгүй.",
   "RelayStartErrorSuffix": "Серверийн хаягийг шалгаж, 5080, 5081 портууд сул эсэхийг нягтална уу.",

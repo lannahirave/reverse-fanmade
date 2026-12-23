@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Iskanje naslovov…",
   "AddressVpnFormat": "{0}: za igralce v istem omrežju VPN",
   "AddressLanFormat": "{0}: samo za igralce v vašem domačem omrežju",
+  "AddressMissingFormat": "{0} trenutno ni naslov tega računalnika. Izberite trenutni naslov z gumbom {1}.",
   "SelectBackendFolderDialogTitle": "Izberite mapo zalednega strežnika",
   "BackendFolderMissingFormat": "Datoteke {0} ni v tej mapi.",
   "RelayStartErrorSuffix": "Preverite naslov strežnika in se prepričajte, da so vrata 5080 in 5081 prosta.",

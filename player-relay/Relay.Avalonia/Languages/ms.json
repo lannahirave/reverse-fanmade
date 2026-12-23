@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Mencari alamat…",
   "AddressVpnFormat": "{0}: untuk pemain dalam VPN yang sama",
   "AddressLanFormat": "{0}: hanya untuk pemain dalam rangkaian rumah anda",
+  "AddressMissingFormat": "{0} bukan alamat komputer ini sekarang. Pilih alamat semasa dengan {1}.",
   "SelectBackendFolderDialogTitle": "Pilih folder backend",
   "BackendFolderMissingFormat": "{0} tidak ditemui dalam folder ini.",
   "RelayStartErrorSuffix": "Semak alamat pelayan dan pastikan port 5080 dan 5081 tidak digunakan.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "正在尋找位址…",
   "AddressVpnFormat": "{0}：供同一個 VPN 裡的玩家使用",
   "AddressLanFormat": "{0}：僅供你家用網路裡的玩家使用",
+  "AddressMissingFormat": "{0} 目前不是這台電腦的位址。請用「{1}」選擇目前的位址。",
   "SelectBackendFolderDialogTitle": "選擇後端資料夾",
   "BackendFolderMissingFormat": "在這個資料夾中找不到 {0}。",
   "RelayStartErrorSuffix": "請檢查伺服器位址，並確認連接埠 5080 和 5081 沒有被占用。",

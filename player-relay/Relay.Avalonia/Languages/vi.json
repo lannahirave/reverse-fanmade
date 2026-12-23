@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Đang tìm địa chỉ…",
   "AddressVpnFormat": "{0}: cho người chơi trong cùng VPN",
   "AddressLanFormat": "{0}: chỉ cho người chơi trong mạng gia đình bạn",
+  "AddressMissingFormat": "{0} hiện không phải là địa chỉ của máy tính này. Hãy chọn địa chỉ hiện tại bằng nút {1}.",
   "SelectBackendFolderDialogTitle": "Chọn thư mục backend",
   "BackendFolderMissingFormat": "Không tìm thấy {0} trong thư mục này.",
   "RelayStartErrorSuffix": "Hãy kiểm tra địa chỉ máy chủ và đảm bảo cổng 5080 và 5081 đang trống.",

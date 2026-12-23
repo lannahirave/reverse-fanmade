@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Hľadanie adries…",
   "AddressVpnFormat": "{0}: pre hráčov v rovnakej VPN",
   "AddressLanFormat": "{0}: len pre hráčov vo vašej domácej sieti",
+  "AddressMissingFormat": "{0} teraz nie je adresou tohto počítača. Aktuálnu adresu vyberte tlačidlom {1}.",
   "SelectBackendFolderDialogTitle": "Vyberte priečinok backendu",
   "BackendFolderMissingFormat": "Súbor {0} v tomto priečinku nie je.",
   "RelayStartErrorSuffix": "Skontrolujte adresu servera a uistite sa, že porty 5080 a 5081 sú voľné.",

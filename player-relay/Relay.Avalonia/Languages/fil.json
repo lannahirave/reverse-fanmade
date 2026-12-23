@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Naghahanap ng mga address…",
   "AddressVpnFormat": "{0}: para sa mga manlalaro sa parehong VPN",
   "AddressLanFormat": "{0}: para lang sa mga manlalaro sa home network mo",
+  "AddressMissingFormat": "Hindi address ng computer na ito ang {0} sa ngayon. Piliin ang kasalukuyang address gamit ang {1}.",
   "SelectBackendFolderDialogTitle": "Piliin ang backend folder",
   "BackendFolderMissingFormat": "Walang {0} sa folder na ito.",
   "RelayStartErrorSuffix": "Tingnan ang address ng server at tiyaking bakante ang mga port 5080 at 5081.",

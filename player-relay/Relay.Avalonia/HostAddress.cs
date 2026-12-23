@@ -48,16 +48,14 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
     public static HostAddress Describe(string address, string adapter, string description, bool hasGateway, bool isTunnel = false)
     {
         var parts = IPAddress.Parse(address).GetAddressBytes();
-        var isShared = parts[0] == 100 && parts[1] is >= 64 and < 128;
         var name = adapter.Split(" [")[0];
         if (SharedVpns.FirstOrDefault(app => app.Matches(adapter, description)) is { } known)
             return new(address, known.Name, AddressReach.Vpn);
-        if (parts[0] is 25 or 26)
+        if (IsVpnRange(parts))
             return new(address, name, AddressReach.Vpn);
         if (Mentions(InternetVpns, adapter, description))
-            return new(address, name, isShared ? AddressReach.Vpn : AddressReach.ThisComputer);
-        var isPrivate = isShared || parts[0] == 10 || parts[0] == 172 && parts[1] is >= 16 and < 32 || parts[0] == 192 && parts[1] == 168;
-        if (!isPrivate)
+            return new(address, name, IsSharedRange(parts) ? AddressReach.Vpn : AddressReach.ThisComputer);
+        if (!IsPrivateRange(parts))
             return new(address, name, AddressReach.Internet);
         if (isTunnel || Mentions(OtherVpns, adapter, description) || HasPrefix(adapter, OtherVpnPrefixes))
             return new(address, name, AddressReach.Vpn);
@@ -82,6 +80,14 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
             _ => false
         };
         return valid ? value : throw new DesktopException(DesktopErrorCode.InvalidHostAddress);
+    }
+
+    public static bool IsMissing(string? address)
+    {
+        if (!IPAddress.TryParse(address?.Trim(), out var parsed) || !IsUsable(parsed))
+            return false;
+        var parts = parsed.GetAddressBytes();
+        return (IsPrivateRange(parts) || IsVpnRange(parts)) && !IsOfThisComputer(parsed.ToString());
     }
 
     public static string PlayerUrl(string? address) => $"http://{Validate(address)}:{BackendPort}";
@@ -143,6 +149,13 @@ public sealed record HostAddress(string Address, string Adapter, AddressReach Re
     private static IEnumerable<NetworkInterface> ActiveAdapters() =>
         NetworkInterface.GetAllNetworkInterfaces().Where(adapter =>
             adapter.OperationalStatus is OperationalStatus.Up or OperationalStatus.Unknown && adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback);
+
+    private static bool IsSharedRange(byte[] parts) => parts[0] == 100 && parts[1] is >= 64 and < 128;
+
+    private static bool IsVpnRange(byte[] parts) => parts[0] is 25 or 26;
+
+    private static bool IsPrivateRange(byte[] parts) =>
+        IsSharedRange(parts) || parts[0] == 10 || parts[0] == 172 && parts[1] is >= 16 and < 32 || parts[0] == 192 && parts[1] == 168;
 
     private static bool IsUsable(IPAddress address)
     {

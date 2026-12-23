@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Etsitään osoitteita…",
   "AddressVpnFormat": "{0}: saman VPN-verkon pelaajille",
   "AddressLanFormat": "{0}: vain kotiverkkosi pelaajille",
+  "AddressMissingFormat": "{0} ei ole nyt tämän tietokoneen osoite. Valitse nykyinen osoite painikkeella {1}.",
   "SelectBackendFolderDialogTitle": "Valitse palvelinkansio",
   "BackendFolderMissingFormat": "Tästä kansiosta ei löytynyt tiedostoa {0}.",
   "RelayStartErrorSuffix": "Tarkista palvelimen osoite ja varmista, että portit 5080 ja 5081 ovat vapaina.",

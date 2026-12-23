@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "አድራሻዎችን በመፈለግ ላይ…",
   "AddressVpnFormat": "{0}፦ በተመሳሳይ VPN ውስጥ ላሉ ተጫዋቾች",
   "AddressLanFormat": "{0}፦ በቤትዎ አውታረ መረብ ውስጥ ላሉ ተጫዋቾች ብቻ",
+  "AddressMissingFormat": "{0} አሁን የዚህ ኮምፒዩተር አድራሻ አይደለም። የአሁኑን አድራሻ በ{1} ይምረጡ።",
   "SelectBackendFolderDialogTitle": "የሰርቨር አቃፊውን ይምረጡ",
   "BackendFolderMissingFormat": "{0} በዚህ አቃፊ ውስጥ አልተገኘም።",
   "RelayStartErrorSuffix": "የሰርቨሩን አድራሻ ያረጋግጡ፤ ፖርት 5080 እና 5081 ነፃ መሆናቸውንም ያረጋግጡ።",

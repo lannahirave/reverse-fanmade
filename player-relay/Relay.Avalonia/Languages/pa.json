@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ਪਤੇ ਲੱਭੇ ਜਾ ਰਹੇ ਹਨ…",
   "AddressVpnFormat": "{0}: ਉਸੇ VPN ਵਾਲੇ ਖਿਡਾਰੀਆਂ ਲਈ",
   "AddressLanFormat": "{0}: ਸਿਰਫ਼ ਤੁਹਾਡੇ ਘਰ ਦੇ ਨੈੱਟਵਰਕ ਵਾਲੇ ਖਿਡਾਰੀਆਂ ਲਈ",
+  "AddressMissingFormat": "{0} ਇਸ ਵੇਲੇ ਇਸ ਕੰਪਿਊਟਰ ਦਾ ਪਤਾ ਨਹੀਂ ਹੈ। {1} ਨਾਲ ਮੌਜੂਦਾ ਪਤਾ ਚੁਣੋ।",
   "SelectBackendFolderDialogTitle": "ਬੈਕਐਂਡ ਫ਼ੋਲਡਰ ਚੁਣੋ",
   "BackendFolderMissingFormat": "ਇਸ ਫ਼ੋਲਡਰ ਵਿੱਚ {0} ਨਹੀਂ ਮਿਲਿਆ।",
   "RelayStartErrorSuffix": "ਸਰਵਰ ਦਾ ਪਤਾ ਜਾਂਚੋ ਅਤੇ ਪੱਕਾ ਕਰੋ ਕਿ ਪੋਰਟ 5080 ਅਤੇ 5081 ਖਾਲੀ ਹਨ।",

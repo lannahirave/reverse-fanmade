@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "מחפש כתובות…",
   "AddressVpnFormat": "{0}: לשחקנים באותו VPN",
   "AddressLanFormat": "{0}: רק לשחקנים ברשת הביתית שלכם",
+  "AddressMissingFormat": "{0} אינה כתובת של המחשב הזה כרגע. בחרו את הכתובת הנוכחית באמצעות {1}.",
   "SelectBackendFolderDialogTitle": "בחירת תיקיית השרת",
   "BackendFolderMissingFormat": "{0} לא נמצא בתיקייה הזו.",
   "RelayStartErrorSuffix": "בדקו את כתובת השרת וודאו שהפורטים 5080 ו-5081 פנויים.",

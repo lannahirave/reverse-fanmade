@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "กำลังค้นหาที่อยู่…",
   "AddressVpnFormat": "{0}: สำหรับผู้เล่นใน VPN เดียวกัน",
   "AddressLanFormat": "{0}: สำหรับผู้เล่นในเครือข่ายบ้านของคุณเท่านั้น",
+  "AddressMissingFormat": "{0} ไม่ใช่ที่อยู่ของคอมพิวเตอร์เครื่องนี้ในขณะนี้ เลือกที่อยู่ปัจจุบันด้วยปุ่ม {1}",
   "SelectBackendFolderDialogTitle": "เลือกโฟลเดอร์แบ็กเอนด์",
   "BackendFolderMissingFormat": "ไม่พบ {0} ในโฟลเดอร์นี้",
   "RelayStartErrorSuffix": "ตรวจสอบที่อยู่เซิร์ฟเวอร์ และตรวจว่าพอร์ต 5080 และ 5081 ว่างอยู่",

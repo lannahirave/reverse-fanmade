@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Հասցեները որոնվում են…",
   "AddressVpnFormat": "{0}՝ նույն VPN-ի խաղացողների համար",
   "AddressLanFormat": "{0}՝ միայն ձեր տնային ցանցի խաղացողների համար",
+  "AddressMissingFormat": "{0}-ն այժմ այս համակարգչի հասցեն չէ։ Ընտրեք ընթացիկ հասցեն {1} կոճակով։",
   "SelectBackendFolderDialogTitle": "Ընտրեք բեքենդի թղթապանակը",
   "BackendFolderMissingFormat": "Այս թղթապանակում {0} չի գտնվել։",
   "RelayStartErrorSuffix": "Ստուգեք սերվերի հասցեն և համոզվեք, որ 5080 և 5081 պորտերն ազատ են։",

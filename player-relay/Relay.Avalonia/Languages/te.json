@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "చిరునామాలను వెతుకుతోంది…",
   "AddressVpnFormat": "{0}: అదే VPNలో ఉన్న ప్లేయర్‌ల కోసం",
   "AddressLanFormat": "{0}: మీ ఇంటి నెట్‌వర్క్‌లో ఉన్న ప్లేయర్‌ల కోసం మాత్రమే",
+  "AddressMissingFormat": "{0} ప్రస్తుతం ఈ కంప్యూటర్ చిరునామా కాదు. {1} తో ప్రస్తుత చిరునామాను ఎంచుకోండి.",
   "SelectBackendFolderDialogTitle": "బ్యాకెండ్ ఫోల్డర్‌ను ఎంచుకోండి",
   "BackendFolderMissingFormat": "ఈ ఫోల్డర్‌లో {0} కనబడలేదు.",
   "RelayStartErrorSuffix": "సర్వర్ చిరునామాను చూసుకుని, 5080, 5081 పోర్ట్‌లు ఖాళీగా ఉన్నాయో లేదో నిర్ధారించుకోండి.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ଠିକଣା ଖୋଜାଯାଉଛି…",
   "AddressVpnFormat": "{0}: ସମାନ VPN ରେ ଥିବା ପ୍ଲେୟାରଙ୍କ ପାଇଁ",
   "AddressLanFormat": "{0}: କେବଳ ଆପଣଙ୍କ ଘର ନେଟୱାର୍କର ପ୍ଲେୟାରଙ୍କ ପାଇଁ",
+  "AddressMissingFormat": "{0} ବର୍ତ୍ତମାନ ଏହି କମ୍ପ୍ୟୁଟରର ଠିକଣା ନୁହେଁ। {1} ଦ୍ୱାରା ବର୍ତ୍ତମାନର ଠିକଣା ବାଛନ୍ତୁ।",
   "SelectBackendFolderDialogTitle": "ବ୍ୟାକଏଣ୍ଡ ଫୋଲ୍ଡର ବାଛନ୍ତୁ",
   "BackendFolderMissingFormat": "ଏହି ଫୋଲ୍ଡରରେ {0} ମିଳିଲା ନାହିଁ।",
   "RelayStartErrorSuffix": "ସର୍ଭର ଠିକଣା ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୋର୍ଟ 5080 ଓ 5081 ଖାଲି ଅଛି କି ନାହିଁ ଦେଖନ୍ତୁ।",

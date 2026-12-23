@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Salgylar gözlenýär…",
   "AddressVpnFormat": "{0}: şol bir VPN-däki oýunçylar üçin",
   "AddressLanFormat": "{0}: diňe öý toruňyzdaky oýunçylar üçin",
+  "AddressMissingFormat": "{0} häzir bu kompýuteriň salgysy däl. Häzirki salgyny {1} düwmesi bilen saýlaň.",
   "SelectBackendFolderDialogTitle": "Backend bukjasyny saýlaň",
   "BackendFolderMissingFormat": "Bu bukjada {0} tapylmady.",
   "RelayStartErrorSuffix": "Serweriň salgysyny barlaň we 5080 bilen 5081 portlarynyň boşdugyna göz ýetiriň.",

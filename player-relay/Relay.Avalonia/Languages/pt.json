@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Procurando endereços…",
   "AddressVpnFormat": "{0}: para jogadores na mesma VPN",
   "AddressLanFormat": "{0}: só para jogadores na sua rede doméstica",
+  "AddressMissingFormat": "{0} não é um endereço deste computador no momento. Escolha o endereço atual com {1}.",
   "SelectBackendFolderDialogTitle": "Selecione a pasta do backend",
   "BackendFolderMissingFormat": "{0} não foi encontrado nesta pasta.",
   "RelayStartErrorSuffix": "Confira o endereço do servidor e veja se as portas 5080 e 5081 estão livres.",

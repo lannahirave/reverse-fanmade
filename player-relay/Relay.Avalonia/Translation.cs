@@ -139,6 +139,7 @@ public sealed class Translation
     public required string DetectingAddressStatus { get; init; }
     public required string AddressVpnFormat { get; init; }
     public required string AddressLanFormat { get; init; }
+    public required string AddressMissingFormat { get; init; }
     public required string SelectBackendFolderDialogTitle { get; init; }
     public required string BackendFolderMissingFormat { get; init; }
     public required string RelayStartErrorSuffix { get; init; }

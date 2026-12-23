@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "پتې لټول کېږي…",
   "AddressVpnFormat": "{0}: د همدې VPN لوبغاړو لپاره",
   "AddressLanFormat": "{0}: یوازې ستاسو د کور د شبکې لوبغاړو لپاره",
+  "AddressMissingFormat": "{0} اوس د دې کمپیوټر پته نه ده. اوسنۍ پته د {1} په مرسته وټاکئ.",
   "SelectBackendFolderDialogTitle": "د سرور فولډر وټاکئ",
   "BackendFolderMissingFormat": "{0} په دې فولډر کې ونه موندل شو.",
   "RelayStartErrorSuffix": "د سرور پته وګورئ او ډاډ ترلاسه کړئ چې د 5080 او 5081 پورټونه خالي دي.",

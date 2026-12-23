@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Leita að vistföngum…",
   "AddressVpnFormat": "{0}: fyrir spilara á sama VPN-neti",
   "AddressLanFormat": "{0}: aðeins fyrir spilara á heimanetinu þínu",
+  "AddressMissingFormat": "{0} er ekki vistfang þessarar tölvu núna. Veldu núverandi vistfang með {1}.",
   "SelectBackendFolderDialogTitle": "Veldu bakendamöppuna",
   "BackendFolderMissingFormat": "{0} fannst ekki í þessari möppu.",
   "RelayStartErrorSuffix": "Athugaðu vistfang þjónsins og gakktu úr skugga um að gáttir 5080 og 5081 séu lausar.",

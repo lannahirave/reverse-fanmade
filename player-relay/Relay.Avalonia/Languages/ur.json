@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ایڈریس تلاش ہو رہے ہیں…",
   "AddressVpnFormat": "{0}: اسی VPN والے کھلاڑیوں کے لیے",
   "AddressLanFormat": "{0}: صرف آپ کے گھریلو نیٹ ورک والے کھلاڑیوں کے لیے",
+  "AddressMissingFormat": "{0} اس وقت اس کمپیوٹر کا ایڈریس نہیں ہے۔ {1} سے موجودہ ایڈریس منتخب کریں۔",
   "SelectBackendFolderDialogTitle": "سرور فولڈر منتخب کریں",
   "BackendFolderMissingFormat": "اس فولڈر میں {0} نہیں ملا۔",
   "RelayStartErrorSuffix": "سرور ایڈریس چیک کریں اور یقینی بنائیں کہ پورٹس 5080 اور 5081 خالی ہیں۔",

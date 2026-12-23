@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ලිපින සොයමින්…",
   "AddressVpnFormat": "{0}: එකම VPN එකේ සිටින ක්‍රීඩකයන් සඳහා",
   "AddressLanFormat": "{0}: ඔබේ නිවසේ ජාලයේ සිටින ක්‍රීඩකයන් සඳහා පමණි",
+  "AddressMissingFormat": "{0} දැනට මෙම පරිගණකයේ ලිපිනයක් නොවේ. {1} මගින් වත්මන් ලිපිනය තෝරන්න.",
   "SelectBackendFolderDialogTitle": "බැක්එන්ඩ් ෆෝල්ඩරය තෝරන්න",
   "BackendFolderMissingFormat": "මෙම ෆෝල්ඩරයේ {0} හමු නොවීය.",
   "RelayStartErrorSuffix": "සේවාදායක ලිපිනය පරීක්ෂා කර, පෝට් 5080 සහ 5081 නිදහස්දැයි තහවුරු කරගන්න.",

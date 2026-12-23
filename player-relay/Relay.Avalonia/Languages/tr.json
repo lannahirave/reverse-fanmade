@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Adresler aranıyor…",
   "AddressVpnFormat": "{0}: aynı VPN'deki oyuncular için",
   "AddressLanFormat": "{0}: yalnızca ev ağındaki oyuncular için",
+  "AddressMissingFormat": "{0} şu anda bu bilgisayarın adresi değil. Geçerli adresi {1} ile seç.",
   "SelectBackendFolderDialogTitle": "Backend klasörünü seç",
   "BackendFolderMissingFormat": "Bu klasörde {0} bulunamadı.",
   "RelayStartErrorSuffix": "Sunucu adresini kontrol et ve 5080 ile 5081 portlarının boş olduğundan emin ol.",

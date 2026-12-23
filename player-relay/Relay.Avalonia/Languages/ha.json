@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Ana neman adiresoshi…",
   "AddressVpnFormat": "{0}: don 'yan wasan da ke cikin VPN ɗaya",
   "AddressLanFormat": "{0}: don 'yan wasan da ke cibiyar sadarwar gidanka kawai",
+  "AddressMissingFormat": "{0} ba adireshin wannan kwamfutar ba ne a yanzu. Zaɓi adireshin yanzu da {1}.",
   "SelectBackendFolderDialogTitle": "Zaɓi foldar backend",
   "BackendFolderMissingFormat": "Ba a sami {0} a wannan foldar ba.",
   "RelayStartErrorSuffix": "Duba adireshin sabar kuma ka tabbata port 5080 da 5081 ba a amfani da su.",

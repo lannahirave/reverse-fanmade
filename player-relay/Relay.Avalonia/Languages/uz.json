@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Manzillar qidirilmoqda…",
   "AddressVpnFormat": "{0}: shu VPNdagi oʻyinchilar uchun",
   "AddressLanFormat": "{0}: faqat uy tarmogʻingizdagi oʻyinchilar uchun",
+  "AddressMissingFormat": "{0} hozir bu kompyuterning manzili emas. Joriy manzilni {1} tugmasi bilan tanlang.",
   "SelectBackendFolderDialogTitle": "Backend papkasini tanlang",
   "BackendFolderMissingFormat": "Bu papkada {0} topilmadi.",
   "RelayStartErrorSuffix": "Server manzilini tekshiring va 5080 hamda 5081 portlari boʻsh ekaniga ishonch hosil qiling.",

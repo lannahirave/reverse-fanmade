@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "アドレスを検索中…",
   "AddressVpnFormat": "{0}：同じ VPN のプレイヤー用",
   "AddressLanFormat": "{0}：自宅ネットワーク内のプレイヤー専用",
+  "AddressMissingFormat": "{0} は現在このパソコンのアドレスではありません。「{1}」で現在のアドレスを選んでください。",
   "SelectBackendFolderDialogTitle": "バックエンドのフォルダーを選択",
   "BackendFolderMissingFormat": "このフォルダーに {0} が見つかりません。",
   "RelayStartErrorSuffix": "サーバーのアドレスを確認し、ポート 5080 と 5081 が空いていることを確かめてください。",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Soek tans adresse…",
   "AddressVpnFormat": "{0}: vir spelers in dieselfde VPN",
   "AddressLanFormat": "{0}: net vir spelers in jou tuisnetwerk",
+  "AddressMissingFormat": "{0} is nie nou ’n adres van hierdie rekenaar nie. Kies die huidige adres met {1}.",
   "SelectBackendFolderDialogTitle": "Kies die backend-vouer",
   "BackendFolderMissingFormat": "{0} is nie in hierdie vouer gevind nie.",
   "RelayStartErrorSuffix": "Gaan die bedieneradres na en maak seker poorte 5080 en 5081 is vry.",

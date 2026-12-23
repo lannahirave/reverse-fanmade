@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Qed jitfittxu l-indirizzi…",
   "AddressVpnFormat": "{0}: għall-plejers fl-istess VPN",
   "AddressLanFormat": "{0}: għall-plejers fin-netwerk tad-dar tiegħek biss",
+  "AddressMissingFormat": "{0} bħalissa mhuwiex indirizz ta' dan il-kompjuter. Agħżel l-indirizz attwali b'{1}.",
   "SelectBackendFolderDialogTitle": "Agħżel il-folder tas-server",
   "BackendFolderMissingFormat": "{0} ma nstabx f'dan il-folder.",
   "RelayStartErrorSuffix": "Iċċekkja l-indirizz tas-server u kun żgur li l-ports 5080 u 5081 huma ħielsa.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Söker efter adresser…",
   "AddressVpnFormat": "{0}: för spelare i samma VPN",
   "AddressLanFormat": "{0}: bara för spelare i ditt hemnätverk",
+  "AddressMissingFormat": "{0} är inte en av den här datorns adresser just nu. Välj den aktuella adressen med {1}.",
   "SelectBackendFolderDialogTitle": "Välj backendmappen",
   "BackendFolderMissingFormat": "{0} hittades inte i den här mappen.",
   "RelayStartErrorSuffix": "Kontrollera serveradressen och se till att portarna 5080 och 5081 är lediga.",

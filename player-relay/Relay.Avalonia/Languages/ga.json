@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Seoltaí á lorg…",
   "AddressVpnFormat": "{0}: d’imreoirí sa VPN céanna",
   "AddressLanFormat": "{0}: d’imreoirí i do líonra baile amháin",
+  "AddressMissingFormat": "Ní seoladh de chuid an ríomhaire seo é {0} faoi láthair. Roghnaigh an seoladh reatha le {1}.",
   "SelectBackendFolderDialogTitle": "Roghnaigh fillteán an fhreastalaí",
   "BackendFolderMissingFormat": "Níor aimsíodh {0} san fhillteán seo.",
   "RelayStartErrorSuffix": "Seiceáil seoladh an fhreastalaí agus cinntigh go bhfuil poirt 5080 agus 5081 saor.",

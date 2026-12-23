@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Даректер изделүүдө…",
   "AddressVpnFormat": "{0}: ошол эле VPN ичиндеги оюнчулар үчүн",
   "AddressLanFormat": "{0}: үй тармагыңыздагы оюнчулар үчүн гана",
+  "AddressMissingFormat": "{0} азыр бул компьютердин дареги эмес. Учурдагы даректи {1} баскычы менен тандаңыз.",
   "SelectBackendFolderDialogTitle": "Бэкенд папкасын тандаңыз",
   "BackendFolderMissingFormat": "Бул папкадан {0} табылган жок.",
   "RelayStartErrorSuffix": "Сервердин дарегин текшерип, 5080 жана 5081 порттору бош экенин текшериңиз.",

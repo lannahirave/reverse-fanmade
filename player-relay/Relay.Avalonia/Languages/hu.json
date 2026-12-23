@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Címek keresése…",
   "AddressVpnFormat": "{0}: az ugyanazon VPN-ben lévő játékosoknak",
   "AddressLanFormat": "{0}: csak az otthoni hálózatodon lévő játékosoknak",
+  "AddressMissingFormat": "A(z) {0} jelenleg nem ennek a gépnek a címe. Válaszd ki az aktuális címet a(z) {1} gombbal.",
   "SelectBackendFolderDialogTitle": "Válaszd ki a szerver mappáját",
   "BackendFolderMissingFormat": "A(z) {0} nem található ebben a mappában.",
   "RelayStartErrorSuffix": "Ellenőrizd a szerver címét, és győződj meg róla, hogy az 5080-as és 5081-es port szabad.",

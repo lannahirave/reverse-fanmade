@@ -128,6 +128,10 @@ public sealed class RelayService : IAsyncDisposable
         {
             throw new RelayException(RelayErrorCode.ServerUnreachable, innerException: exception);
         }
+        catch (OperationCanceledException exception) when (!stopping.IsCancellationRequested)
+        {
+            throw new RelayException(RelayErrorCode.ServerUnreachable, innerException: exception);
+        }
         using var login = sent;
         var loginResponseBytes = await login.Content.ReadAsByteArrayAsync(loginTimeout.Token);
         if (detailed.IsActive)

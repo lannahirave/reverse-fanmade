@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Търсене на адреси…",
   "AddressVpnFormat": "{0}: за играчи в същата VPN мрежа",
   "AddressLanFormat": "{0}: само за играчи в домашната ви мрежа",
+  "AddressMissingFormat": "{0} в момента не е адрес на този компютър. Изберете текущия адрес с {1}.",
   "SelectBackendFolderDialogTitle": "Изберете папката на бекенда",
   "BackendFolderMissingFormat": "В тази папка няма {0}.",
   "RelayStartErrorSuffix": "Проверете адреса на сървъра и дали портове 5080 и 5081 са свободни.",

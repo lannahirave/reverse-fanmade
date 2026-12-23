@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Inatafuta anwani…",
   "AddressVpnFormat": "{0}: kwa wachezaji walio kwenye VPN ileile",
   "AddressLanFormat": "{0}: kwa wachezaji walio kwenye mtandao wako wa nyumbani tu",
+  "AddressMissingFormat": "{0} si anwani ya kompyuta hii kwa sasa. Chagua anwani ya sasa kwa {1}.",
   "SelectBackendFolderDialogTitle": "Chagua folda ya backend",
   "BackendFolderMissingFormat": "{0} haikupatikana kwenye folda hii.",
   "RelayStartErrorSuffix": "Angalia anwani ya seva na uhakikishe porti 5080 na 5081 hazitumiki.",

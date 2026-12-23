@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "સરનામાં શોધાય છે…",
   "AddressVpnFormat": "{0}: એ જ VPN માંના ખેલાડીઓ માટે",
   "AddressLanFormat": "{0}: ફક્ત તમારા ઘરના નેટવર્કના ખેલાડીઓ માટે",
+  "AddressMissingFormat": "{0} હાલમાં આ કમ્પ્યુટરનું સરનામું નથી. {1} વડે હાલનું સરનામું પસંદ કરો.",
   "SelectBackendFolderDialogTitle": "બેકએન્ડ ફોલ્ડર પસંદ કરો",
   "BackendFolderMissingFormat": "આ ફોલ્ડરમાં {0} મળ્યું નહીં.",
   "RelayStartErrorSuffix": "સર્વરનું સરનામું તપાસો અને ખાતરી કરો કે પોર્ટ 5080 અને 5081 ખાલી છે.",

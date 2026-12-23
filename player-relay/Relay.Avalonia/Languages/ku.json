@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Li navnîşanan tê gerîn…",
   "AddressVpnFormat": "{0}: ji bo lîstikvanên di heman VPNyê de",
   "AddressLanFormat": "{0}: tenê ji bo lîstikvanên di tora mala te de",
+  "AddressMissingFormat": "{0} niha ne navnîşana vê komputerê ye. Navnîşana niha bi {1} hilbijêre.",
   "SelectBackendFolderDialogTitle": "Peldanka serverê hilbijêre",
   "BackendFolderMissingFormat": "{0} di vê peldankê de nehat dîtin.",
   "RelayStartErrorSuffix": "Navnîşana serverê kontrol bike û piştrast bibe ku portên 5080 û 5081 vala ne.",

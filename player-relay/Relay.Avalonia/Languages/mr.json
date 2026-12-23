@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "पत्ते शोधत आहे…",
   "AddressVpnFormat": "{0}: त्याच VPN मधल्या खेळाडूंसाठी",
   "AddressLanFormat": "{0}: फक्त तुमच्या घरच्या नेटवर्कमधल्या खेळाडूंसाठी",
+  "AddressMissingFormat": "{0} हा सध्या या कॉम्प्युटरचा पत्ता नाही. {1} वापरून सध्याचा पत्ता निवडा.",
   "SelectBackendFolderDialogTitle": "बॅकएंड फोल्डर निवडा",
   "BackendFolderMissingFormat": "या फोल्डरमध्ये {0} सापडले नाही.",
   "RelayStartErrorSuffix": "सर्व्हरचा पत्ता तपासा आणि पोर्ट 5080 व 5081 मोकळे असल्याची खात्री करा.",

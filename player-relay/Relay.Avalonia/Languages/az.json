@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Ünvanlar axtarılır…",
   "AddressVpnFormat": "{0}: eyni VPN-dəki oyunçular üçün",
   "AddressLanFormat": "{0}: yalnız ev şəbəkəndəki oyunçular üçün",
+  "AddressMissingFormat": "{0} hazırda bu kompüterin ünvanı deyil. {1} düyməsi ilə cari ünvanı seç.",
   "SelectBackendFolderDialogTitle": "Backend qovluğunu seç",
   "BackendFolderMissingFormat": "Bu qovluqda {0} tapılmadı.",
   "RelayStartErrorSuffix": "Server ünvanını yoxla və 5080 ilə 5081 portlarının boş olduğuna əmin ol.",

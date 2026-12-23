@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Мекенжайлар ізделуде…",
   "AddressVpnFormat": "{0}: сол VPN ішіндегі ойыншыларға",
   "AddressLanFormat": "{0}: тек үй желіңіздегі ойыншыларға",
+  "AddressMissingFormat": "{0} қазір бұл компьютердің мекенжайы емес. Ағымдағы мекенжайды {1} түймесімен таңдаңыз.",
   "SelectBackendFolderDialogTitle": "Бэкенд қалтасын таңдаңыз",
   "BackendFolderMissingFormat": "Бұл қалтадан {0} табылмады.",
   "RelayStartErrorSuffix": "Сервер мекенжайын тексеріп, 5080 және 5081 порттарының бос екеніне көз жеткізіңіз.",

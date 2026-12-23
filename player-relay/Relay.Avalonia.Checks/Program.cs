@@ -75,6 +75,11 @@ var addresses = await HostAddress.DetectAsync();
 Check(addresses.Select(address => address.Reach).SequenceEqual(addresses.Select(address => address.Reach).Order()), $"addresses of this computer are listed, VPN first: {addresses.Count}");
 Check(addresses.All(address => HostAddress.ListenUrl(address.Address) == HostAddress.PlayerUrl(address.Address)), "the backend listens on the chosen address of this computer");
 Check(HostAddress.ListenUrl("203.0.113.5") == "http://0.0.0.0:6080" && HostAddress.ListenUrl("play.example.org") == "http://0.0.0.0:6080", "the backend listens on every address when players use one of a router");
+Check(addresses.All(address => !HostAddress.IsMissing(address.Address)), "an address of this computer is not reported as missing");
+foreach (var gone in new[] { "10.254.253.252", " 192.168.254.253 ", "100.127.254.253", "26.254.253.252" })
+    Check(HostAddress.IsMissing(gone), $"{gone.Trim()} is reported as missing from this computer");
+foreach (var elsewhere in new[] { "203.0.113.5", "play.example.org", "", "127.0.0.1", null })
+    Check(!HostAddress.IsMissing(elsewhere), $"\"{elsewhere}\" is left to the host");
 
 var folder = Path.Combine(Path.GetTempPath(), "Backend Folder");
 var command = BackendCommand.Build(folder, "10.205.138.26", 4);

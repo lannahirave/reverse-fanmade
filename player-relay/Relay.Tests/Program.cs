@@ -225,6 +225,19 @@ try
             entry["type"]?.GetValue<string>() == "relayUpstreamConnect" && entry["data"]?["error"]?.GetValue<string>() == "SocketException"),
             "detailed relay log records the failed connection");
     }
+    {
+        var silent = new RelayService(Path.Combine(certDirectory, "silent-logs")) { DanceDataLocator = () => null };
+        try
+        {
+            await silent.StartAsync(new RelaySettings { Username = player.Username, BackendAddress = "http://192.0.2.1:6080" }, Port(), Port(), certDirectory);
+            Check(false, "a backend address that never answers is reported at sign-in");
+        }
+        catch (RelayException ex)
+        {
+            Check(ex.Code == RelayErrorCode.ServerUnreachable, $"a backend address that never answers is reported at sign-in ({ex.InnerException?.GetType().Name})");
+        }
+        finally { await silent.DisposeAsync(); }
+    }
     foreach (var (rejectedKey, rejectedCase) in new[] { ("wrong-key-0123456789abcdef", "wrong"), ("", "missing") })
     {
         var rejected = new RelayService(Path.Combine(certDirectory, "rejected-logs")) { DanceDataLocator = () => null };

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Søger efter adresser…",
   "AddressVpnFormat": "{0}: til spillere i samme VPN",
   "AddressLanFormat": "{0}: kun til spillere på dit hjemmenetværk",
+  "AddressMissingFormat": "{0} er ikke en af denne computers adresser lige nu. Vælg den aktuelle adresse med {1}.",
   "SelectBackendFolderDialogTitle": "Vælg backendmappen",
   "BackendFolderMissingFormat": "{0} blev ikke fundet i denne mappe.",
   "RelayStartErrorSuffix": "Tjek serveradressen, og sørg for, at portene 5080 og 5081 er ledige.",

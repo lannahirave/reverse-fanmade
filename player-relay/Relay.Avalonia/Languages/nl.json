@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "Adressen zoeken…",
   "AddressVpnFormat": "{0}: voor spelers in hetzelfde VPN",
   "AddressLanFormat": "{0}: alleen voor spelers in je thuisnetwerk",
+  "AddressMissingFormat": "{0} is nu geen adres van deze computer. Kies het huidige adres met {1}.",
   "SelectBackendFolderDialogTitle": "Selecteer de backendmap",
   "BackendFolderMissingFormat": "{0} is niet gevonden in deze map.",
   "RelayStartErrorSuffix": "Controleer het serveradres en zorg dat de poorten 5080 en 5081 vrij zijn.",

@@ -131,6 +131,7 @@
   "DetectingAddressStatus": "ກຳລັງຊອກຫາທີ່ຢູ່…",
   "AddressVpnFormat": "{0}: ສຳລັບຜູ້ຫຼິ້ນໃນ VPN ດຽວກັນ",
   "AddressLanFormat": "{0}: ສຳລັບຜູ້ຫຼິ້ນໃນເຄືອຂ່າຍບ້ານຂອງທ່ານເທົ່ານັ້ນ",
+  "AddressMissingFormat": "{0} ບໍ່ແມ່ນທີ່ຢູ່ຂອງຄອມພິວເຕີເຄື່ອງນີ້ໃນຕອນນີ້. ເລືອກທີ່ຢູ່ປັດຈຸບັນດ້ວຍ {1}.",
   "SelectBackendFolderDialogTitle": "ເລືອກໂຟນເດີແບັກເອນ",
   "BackendFolderMissingFormat": "ບໍ່ພົບ {0} ໃນໂຟນເດີນີ້.",
   "RelayStartErrorSuffix": "ກວດທີ່ຢູ່ເຊີບເວີ ແລະ ກວດໃຫ້ແນ່ໃຈວ່າພອດ 5080 ແລະ 5081 ຫວ່າງຢູ່.",

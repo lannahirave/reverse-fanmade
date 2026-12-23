@@ -442,7 +442,7 @@ public sealed partial class MainWindow : Window
             var owners = FindRelayPortOwners();
             await StopAsync();
             SetStatus(RelayStatus.StartFailed);
-            ShowError(exception, appendRelayStartAdvice: true, owners);
+            ShowError(exception, appendRelayStartAdvice: exception is not RelayException { Code: RelayErrorCode.ServerUnreachable }, owners);
         }
         finally
         {
@@ -700,12 +700,15 @@ public sealed partial class MainWindow : Window
             return;
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var address in addresses)
-        {
-            var item = new MenuItem { Header = new TextBlock { Text = $"{address.Address}   {DescribeAddress(address)}" } };
-            item.Click += (_, _) => SelectAddress(address);
-            menu.Items.Add(item);
-        }
+            AddMenuItem(menu, $"{address.Address}   {DescribeAddress(address)}", () => SelectAddress(address));
         menu.ShowAt(DetectAddressButton);
+    }
+
+    private static void AddMenuItem(MenuFlyout menu, string text, Action chosen)
+    {
+        var item = new MenuItem { Header = new TextBlock { Text = text } };
+        item.Click += (_, _) => chosen();
+        menu.Items.Add(item);
     }
 
     private async Task<IReadOnlyList<HostAddress>> DetectAddressesAsync()
@@ -720,7 +723,8 @@ public sealed partial class MainWindow : Window
             if (addresses.Count == 0)
                 throw new DesktopException(DesktopErrorCode.NoHostAddress);
             selectedAddress = addresses.FirstOrDefault(address => address.Address == HostAddressEntry.Text?.Trim());
-            addressStatus = selectedAddress is null ? AddressStatus.None : AddressStatus.Selected;
+            addressStatus = selectedAddress is not null ? AddressStatus.Selected
+                : HostAddress.IsMissing(HostAddressEntry.Text) ? AddressStatus.Missing : AddressStatus.None;
             automaticAddress = addresses[0].Address;
             return addresses;
         }
@@ -761,6 +765,8 @@ public sealed partial class MainWindow : Window
             AddressStatus.Detecting => (localization.Current.DetectingAddressStatus, WorkingBrush),
             AddressStatus.Selected when selectedAddress is not null =>
                 (DescribeAddress(selectedAddress), selectedAddress.Reach is AddressReach.Vpn or AddressReach.Internet ? RunningBrush : WorkingBrush),
+            AddressStatus.Missing => (string.Format(CultureInfo.InvariantCulture, localization.Current.AddressMissingFormat,
+                HostAddressEntry.Text?.Trim(), localization.Current.DetectButton), ErrorBrush),
             AddressStatus.Error when addressError is not null => (GetErrorText(addressError), ErrorBrush),
             _ => ("", StoppedBrush)
         };
@@ -882,7 +888,28 @@ public sealed partial class MainWindow : Window
         CopyApiKeyButton.Content = localization.Current.CopyButton;
     }
 
-    private void OnStartBackend(object? sender, RoutedEventArgs e)
+    private async void OnStartBackend(object? sender, RoutedEventArgs e)
+    {
+        if (!HostAddress.IsMissing(HostAddressEntry.Text))
+        {
+            StartBackend();
+            return;
+        }
+        StartBackendButton.IsEnabled = false;
+        var addresses = await DetectAddressesAsync();
+        UpdateStartBackendAvailability();
+        var menu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
+        foreach (var address in addresses)
+            AddMenuItem(menu, $"{address.Address}   {DescribeAddress(address)}", () =>
+            {
+                SelectAddress(address);
+                StartBackend();
+            });
+        AddMenuItem(menu, HostAddressEntry.Text?.Trim() ?? "", StartBackend);
+        menu.ShowAt(StartBackendButton);
+    }
+
+    private void StartBackend()
     {
         try
         {
@@ -1012,6 +1039,7 @@ public sealed partial class MainWindow : Window
         None,
         Detecting,
         Selected,
+        Missing,
         Error
     }
 
