@@ -11,13 +11,15 @@
         WindowStartupLocation="CenterScreen">
   <Grid RowDefinitions="62,*,Auto,Auto">
     <Border Grid.Row="0" Background="#100E0D">
-      <Grid Margin="28,0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+      <Grid Margin="28,0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock x:Name="BrandText" Grid.Column="0" FlowDirection="LeftToRight" FontFamily="Impact,DejaVu Sans" FontSize="23" HorizontalAlignment="Left" VerticalAlignment="Center">
           <TextBlock.Inlines><Run Text="RE" /><Run Text="VERSE" Foreground="#C7212B" /><Run Text=" RELAY" /></TextBlock.Inlines>
         </TextBlock>
 
+        <Button x:Name="GuideButton" Grid.Column="1" Classes="secondary" Height="34" VerticalAlignment="Center" Content="" ToolTip.Tip="" Click="OnGuideClicked" />
+
         <Button x:Name="DiscordButton"
-                Grid.Column="1"
+                Grid.Column="2"
                 Classes="secondary"
                 Width="34"
                 Height="34"
@@ -30,7 +32,7 @@
           <Image Source="/Assets/ds-logo.png" Width="20" Height="16" Stretch="Uniform" />
         </Button>
 
-        <local:LanguagePicker x:Name="LanguageSelector" Grid.Column="2" VerticalAlignment="Center" />
+        <local:LanguagePicker x:Name="LanguageSelector" Grid.Column="3" VerticalAlignment="Center" />
       </Grid>
     </Border>
 
@@ -122,12 +124,11 @@
       <TabItem x:Name="HostTab" Classes="main">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,25,28,28" Spacing="0">
-            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,22">
+            <Grid ColumnDefinitions="*" Margin="0,0,0,22">
               <StackPanel Spacing="5">
                 <TextBlock x:Name="BackendHostTitleText" FontFamily="Georgia,DejaVu Serif" FontSize="20" />
                 <TextBlock x:Name="BackendHostDescriptionText" Classes="helper" />
               </StackPanel>
-              <Button x:Name="GuideButton" Grid.Column="1" Classes="secondary" Height="34" VerticalAlignment="Top" Content="" ToolTip.Tip="" Click="OnGuideClicked" />
             </Grid>
 
             <StackPanel Spacing="0">

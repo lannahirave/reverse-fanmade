@@ -29,6 +29,11 @@
     <Style Selector="NumericUpDown.form-field">
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <Style Selector="NumericUpDown.form-field /template/ ButtonSpinner /template/ RepeatButton">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
     <Style Selector=":is(TemplatedControl).form-field:focus">
       <Setter Property="BorderBrush" Value="#C7212B" />
     </Style>
