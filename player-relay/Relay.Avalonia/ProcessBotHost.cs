@@ -38,6 +38,7 @@ public sealed partial class ProcessBotHost : IBotHost
     public static string ProgramPath => Path.Combine(AppContext.BaseDirectory, ProgramName);
 
     public int MaxBots { get; private set; }
+    public bool PublicMatches { get; private set; }
     public IReadOnlyList<BotCharacter> Characters { get; private set; } = [];
     public IReadOnlyList<BotSkill> Skills { get; private set; } = [];
     public event Action? Changed;
@@ -83,6 +84,7 @@ public sealed partial class ProcessBotHost : IBotHost
             if (message.Protocol != Protocol || message.MaxBots < 1 || message.Characters is not { Length: > 0 })
                 throw new InvalidDataException("The bots program uses another protocol version.");
             host.MaxBots = message.MaxBots;
+            host.PublicMatches = message.PublicMatches;
             host.Characters = message.Characters;
             host.Skills = Enum.GetValues<BotSkill>().Where(skill => message.Skills?.Contains(skill.ToString()) ?? true).ToArray();
             if (host.Skills.Count == 0)
@@ -106,6 +108,7 @@ public sealed partial class ProcessBotHost : IBotHost
             ["server"] = address.ToString(),
             ["apiKey"] = key,
             ["passcode"] = request.Passcode,
+            ["public"] = request.Passcode is null,
             ["count"] = request.Count,
             ["skill"] = request.Skill.ToString(),
             ["characters"] = new JsonArray([.. request.Characters])
@@ -281,6 +284,7 @@ public sealed partial class ProcessBotHost : IBotHost
         {
             "Queued" => BotState.Queued,
             "Joining" => BotState.Joining,
+            "Searching" => BotState.Searching,
             "Lobby" => BotState.InLobby,
             "Loading" => BotState.Loading,
             "Match" => BotState.Playing,
@@ -291,7 +295,7 @@ public sealed partial class ProcessBotHost : IBotHost
 
     private BotCharacter FindCharacter(string id) => Characters.FirstOrDefault(character => character.Id == id) ?? new BotCharacter(id, id, false);
 
-    private sealed record Message(string? Type, int Protocol, int MaxBots, BotCharacter[]? Characters, string[]? Skills, BotMessage[]? Bots, int Id, string? Error);
+    private sealed record Message(string? Type, int Protocol, bool PublicMatches, int MaxBots, BotCharacter[]? Characters, string[]? Skills, BotMessage[]? Bots, int Id, string? Error);
 
     private sealed record BotMessage(int Number, string Skill, string Character, string NextCharacter, string State, string Problem);
 

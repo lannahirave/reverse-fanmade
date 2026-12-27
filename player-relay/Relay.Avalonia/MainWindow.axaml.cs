@@ -534,7 +534,7 @@ public sealed partial class MainWindow : Window
 
         var bots = Bots.Statuses;
         var active = bots.Count(bot => bot.Active);
-        var joined = bots.Count(bot => bot.State == BotState.InLobby || bot.InMatch);
+        var joined = bots.Count(bot => bot.Ready);
         var failed = bots.Any(bot => bot.State == BotState.Failed);
         BotsFooterDot.Background = failed ? ErrorBrush
             : active == 0 ? StoppedBrush

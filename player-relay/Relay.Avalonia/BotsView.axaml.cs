@@ -78,6 +78,9 @@ public sealed partial class BotsView : UserControl
         text = translation;
         TitleText.Text = text.BotsTitle;
         DescriptionText.Text = text.BotsDescription;
+        LobbyOption.Content = text.BotPrivateLobby;
+        PublicOption.Content = text.BotPublicMatches;
+        PublicNoteText.Text = text.BotPublicNote;
         PasscodeLabelText.Text = text.BotPasscodeLabel;
         PasscodeEntry.PlaceholderText = text.BotPasscodePlaceholder;
         ToolTip.SetTip(PasscodeHelp, text.BotPasscodeTooltip);
@@ -137,6 +140,10 @@ public sealed partial class BotsView : UserControl
         var inLobby = bots.Any(bot => bot.Active);
         var room = host is null ? 0 : inLobby ? host.MaxBots - bots.Count : host.MaxBots;
         var editable = room > 0 && !working;
+        ModeGroup.IsVisible = host?.PublicMatches == true;
+        ModeGroup.IsEnabled = editable && !inLobby;
+        PasscodeSection.IsVisible = !IsPublic;
+        PublicNoteText.IsVisible = IsPublic;
         PasscodeEntry.IsEnabled = editable && !inLobby;
         CountEntry.IsEnabled = editable;
         CountEntry.Maximum = Math.Max(1, room);
@@ -147,7 +154,7 @@ public sealed partial class BotsView : UserControl
         CharacterPanel.IsEnabled = editable;
         CharacterSection.IsVisible = characters.Count > 0;
         RenderCharacters();
-        AddButton.IsEnabled = editable && Passcode.Length >= 4 && SelectedCharacters.Count > 0;
+        AddButton.IsEnabled = editable && (IsPublic || Passcode.Length >= 4) && SelectedCharacters.Count > 0;
         RemoveButton.IsEnabled = bots.Count > 0 && !working;
         RenderConfirmation(bots);
         RenderNotice(bots);
@@ -178,6 +185,7 @@ public sealed partial class BotsView : UserControl
         var problem = error is not null ? DescribeError(error)
             : bots.Any(bot => bot.Problem == BotProblem.WrongApiKey) ? text.BotsWrongApiKey
             : bots.Any(bot => bot.Problem == BotProblem.ServerUnreachable) ? text.BotsServerUnreachable
+            : bots.Any(bot => bot.Problem == BotProblem.NoPublicBots) ? text.BotsNoPublicMatches
             : null;
         NoticeText.Text = host is null ? AvailabilityText() : problem;
         NoticeText.Foreground = host is null ? HelperBrush : ErrorTextBrush;
@@ -231,6 +239,8 @@ public sealed partial class BotsView : UserControl
 
     private static string Format(string format, params object?[] values) => string.Format(CultureInfo.InvariantCulture, format, values);
 
+    private bool IsPublic => host?.PublicMatches == true && PublicOption.IsChecked == true;
+
     private string Passcode => PasscodeEntry.Text?.Trim() ?? "";
 
     private IReadOnlyList<string> SelectedCharacters => characters.Where(option => option.IsSelected).Select(option => option.Id).ToArray();
@@ -253,6 +263,7 @@ public sealed partial class BotsView : UserControl
         var state = bot.State switch
         {
             BotState.Queued => text.BotQueued,
+            BotState.Searching => text.BotSearching,
             BotState.InLobby => text.BotInLobby,
             BotState.Loading => text.BotLoading,
             BotState.Playing => text.BotPlaying,
@@ -278,11 +289,13 @@ public sealed partial class BotsView : UserControl
 
     private static IBrush BrushOf(BotState state) => state switch
     {
-        BotState.InLobby or BotState.Loading or BotState.Playing => RunningBrush,
+        BotState.Searching or BotState.InLobby or BotState.Loading or BotState.Playing => RunningBrush,
         BotState.Failed => ErrorBrush,
         BotState.Queued or BotState.Left => StoppedBrush,
         _ => WorkingBrush
     };
+
+    private void OnModeChanged(object? sender, RoutedEventArgs e) => Render();
 
     private void OnPasscodeChanged(object? sender, TextChangedEventArgs e) => Render();
 
@@ -300,7 +313,7 @@ public sealed partial class BotsView : UserControl
     private async void OnAddClicked(object? sender, RoutedEventArgs e)
     {
         if (host is { } current)
-            await RunAsync(() => current.AddAsync(new BotRequest(Passcode, decimal.ToInt32(CountEntry.Value ?? 1), SelectedSkill, SelectedCharacters)));
+            await RunAsync(() => current.AddAsync(new BotRequest(IsPublic ? null : Passcode, decimal.ToInt32(CountEntry.Value ?? 1), SelectedSkill, SelectedCharacters)));
     }
 
     private async void OnRemoveClicked(object? sender, RoutedEventArgs e)

@@ -17,13 +17,20 @@
         <TextBlock x:Name="DescriptionText" Classes="helper" TextWrapping="Wrap" />
       </StackPanel>
 
-      <StackPanel Orientation="Horizontal">
-        <TextBlock x:Name="PasscodeLabelText" Classes="label" VerticalAlignment="Center" />
-        <Border x:Name="PasscodeHelp" Classes="help" ToolTip.Tip="">
-          <TextBlock Text="?" Classes="help-glyph" />
-        </Border>
+      <UniformGrid x:Name="ModeGroup" Rows="1" Margin="0,-7,-1,18" IsVisible="False">
+        <RadioButton x:Name="LobbyOption" Classes="segment" GroupName="BotMode" IsChecked="True" />
+        <RadioButton x:Name="PublicOption" Classes="segment" GroupName="BotMode" IsCheckedChanged="OnModeChanged" />
+      </UniformGrid>
+      <StackPanel x:Name="PasscodeSection">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="PasscodeLabelText" Classes="label" VerticalAlignment="Center" />
+          <Border x:Name="PasscodeHelp" Classes="help" ToolTip.Tip="">
+            <TextBlock Text="?" Classes="help-glyph" />
+          </Border>
+        </StackPanel>
+        <TextBox x:Name="PasscodeEntry" Classes="form-field" MaxLength="5" TextChanged="OnPasscodeChanged" />
       </StackPanel>
-      <TextBox x:Name="PasscodeEntry" Classes="form-field" MaxLength="5" TextChanged="OnPasscodeChanged" />
+      <TextBlock x:Name="PublicNoteText" Classes="helper" TextWrapping="Wrap" IsVisible="False" />
 
       <Grid Margin="0,18,0,0" ColumnDefinitions="128,*" ColumnSpacing="14">
         <StackPanel>
@@ -93,13 +100,13 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="local:BotRow">
                 <Border BorderBrush="#39322D" BorderThickness="0,0,0,1" Padding="1,9,0,9">
-                  <Grid ColumnDefinitions="18,*,164,33">
+                  <Grid ColumnDefinitions="18,*,163,Auto">
                     <Border Classes="dot" HorizontalAlignment="Left" Background="{Binding Brush}" />
                     <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,12,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" FontSize="13" />
                       <TextBlock Text="{Binding State}" Classes="helper" TextWrapping="Wrap" />
                     </StackPanel>
-                    <local:RowComboBox Grid.Column="2" Classes="row-field" ItemsSource="{Binding Characters}" SelectedItem="{Binding Choice, Mode=TwoWay}"
+                    <local:RowComboBox Grid.Column="2" Classes="row-field" Margin="0,0,-1,0" ItemsSource="{Binding Characters}" SelectedItem="{Binding Choice, Mode=TwoWay}"
                               IsEnabled="{Binding CanChoose}">
                       <local:RowComboBox.SelectionBoxItemTemplate>
                         <DataTemplate x:DataType="local:CharacterOption">
@@ -115,7 +122,7 @@
                         </DataTemplate>
                       </local:RowComboBox.ItemTemplate>
                     </local:RowComboBox>
-                    <Button Grid.Column="3" Classes="secondary" Width="34" Height="34" Padding="0" Margin="-1,0,0,0" IsEnabled="{Binding CanRemove}"
+                    <Button Grid.Column="3" Classes="secondary" Width="34" Height="34" Padding="0" IsEnabled="{Binding CanRemove}"
                             ToolTip.Tip="{Binding RemoveTip}" AutomationProperties.Name="{Binding RemoveTip}" Click="OnRemoveBotClicked">
                       <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" Width="9" Height="9" Stroke="#A59B90" StrokeThickness="1.5" />
                     </Button>

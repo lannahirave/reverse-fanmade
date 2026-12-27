@@ -23,6 +23,9 @@ public sealed class Translation
     public required string StateError { get; init; }
     public required string BotsTitle { get; init; }
     public required string BotsDescription { get; init; }
+    public required string BotPrivateLobby { get; init; }
+    public required string BotPublicMatches { get; init; }
+    public required string BotPublicNote { get; init; }
     public required string BotPasscodeLabel { get; init; }
     public required string BotPasscodePlaceholder { get; init; }
     public required string BotPasscodeTooltip { get; init; }
@@ -46,6 +49,7 @@ public sealed class Translation
     public required string BotsEmpty { get; init; }
     public required string BotNameFormat { get; init; }
     public required string BotJoining { get; init; }
+    public required string BotSearching { get; init; }
     public required string BotInLobby { get; init; }
     public required string BotPlaying { get; init; }
     public required string BotFailed { get; init; }
@@ -71,6 +75,7 @@ public sealed class Translation
     public required string BotConnectionLost { get; init; }
     public required string BotsServerUnreachable { get; init; }
     public required string BotsWrongApiKey { get; init; }
+    public required string BotsNoPublicMatches { get; init; }
     public required string PlayerRelayTitle { get; init; }
     public required string PlayerRelayDescription { get; init; }
     public required string UsernameLabel { get; init; }
