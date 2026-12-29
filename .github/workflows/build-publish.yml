@@ -30,6 +30,8 @@ jobs:
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: 10.0.x
 
