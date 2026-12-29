@@ -101,7 +101,7 @@
   "RelayPorts": "PORTLAR 5080 / 5081",
   "UdpLoggingOnButton": "UDP LOQLARI: AKTİV",
   "UdpLoggingOffButton": "UDP LOQLARI: SÖNÜLÜ",
-  "UdpLoggingDescription": "Oyunçu trafikini backend-in logs qovluğunda oxunaqlı və JSON fayllarına yazır; hər fayl 10 MB-da yenisi ilə əvəzlənir. Seçim növbəti işəsalmalar üçün yadda saxlanılır. Dəyişmək üçün backend-i dayandır.",
+  "UdpLoggingDescription": "Oyunçu trafikini backend-in logs qovluğunda JSON fayllarına yazır; hər fayl 10 MB-da yenisi ilə əvəzlənir. Seçim növbəti işəsalmalar üçün yadda saxlanılır. Dəyişmək üçün backend-i dayandır.",
   "BackendHostTitle": "Backend serveri qur",
   "BackendHostDescription": "Qrupun üçün ortaq serveri işə sal.",
   "BackendFolderLabel": "BACKEND QOVLUĞU",

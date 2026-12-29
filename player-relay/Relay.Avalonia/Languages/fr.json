@@ -101,7 +101,7 @@
   "RelayPorts": "PORTS 5080 / 5081",
   "UdpLoggingOnButton": "JOURNAUX UDP : OUI",
   "UdpLoggingOffButton": "JOURNAUX UDP : NON",
-  "UdpLoggingDescription": "Enregistre le trafic des joueurs dans des fichiers lisibles et JSON, dans le dossier logs du backend ; chaque fichier est renouvelé à 10 MB. Le réglage est conservé pour les prochains démarrages. Arrêtez le backend pour le modifier.",
+  "UdpLoggingDescription": "Enregistre le trafic des joueurs dans des fichiers JSON, dans le dossier logs du backend ; chaque fichier est renouvelé à 10 MB. Le réglage est conservé pour les prochains démarrages. Arrêtez le backend pour le modifier.",
   "BackendHostTitle": "Hébergement du backend",
   "BackendHostDescription": "Lancez le serveur partagé pour votre groupe.",
   "BackendFolderLabel": "DOSSIER DU BACKEND",

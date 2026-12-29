@@ -101,7 +101,7 @@
   "RelayPorts": "PORTIT 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOKIT: PÄÄLLÄ",
   "UdpLoggingOffButton": "UDP-LOKIT: POIS",
-  "UdpLoggingDescription": "Tallentaa pelaajien liikenteen luettaviin ja JSON-tiedostoihin palvelimen logs-kansioon; uusi tiedosto alkaa 10 MB:n välein. Asetus säilyy seuraaviin käynnistyksiin. Pysäytä palvelin, jos haluat muuttaa sitä.",
+  "UdpLoggingDescription": "Tallentaa pelaajien liikenteen JSON-tiedostoihin palvelimen logs-kansioon; uusi tiedosto alkaa 10 MB:n välein. Asetus säilyy seuraaviin käynnistyksiin. Pysäytä palvelin, jos haluat muuttaa sitä.",
   "BackendHostTitle": "Palvelimen isäntä",
   "BackendHostDescription": "Pyöritä porukkasi yhteistä palvelinta.",
   "BackendFolderLabel": "PALVELINKANSIO",

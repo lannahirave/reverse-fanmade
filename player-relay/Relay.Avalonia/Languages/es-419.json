@@ -101,7 +101,7 @@
   "RelayPorts": "PUERTOS 5080 / 5081",
   "UdpLoggingOnButton": "REGISTROS UDP: SÍ",
   "UdpLoggingOffButton": "REGISTROS UDP: NO",
-  "UdpLoggingDescription": "Guarda el tráfico de los jugadores en archivos legibles y JSON en la carpeta logs del backend; cada archivo rota al llegar a 10 MB. La opción se guarda para los próximos inicios. Detén el backend para cambiarla.",
+  "UdpLoggingDescription": "Guarda el tráfico de los jugadores en archivos JSON en la carpeta logs del backend; cada archivo rota al llegar a 10 MB. La opción se guarda para los próximos inicios. Detén el backend para cambiarla.",
   "BackendHostTitle": "Anfitrión del backend",
   "BackendHostDescription": "Ejecuta el servidor compartido para tu grupo.",
   "BackendFolderLabel": "CARPETA DEL BACKEND",

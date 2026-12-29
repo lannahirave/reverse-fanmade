@@ -141,7 +141,8 @@ try
         if (serverNotice is not null)
             Console.WriteLine(serverNotice);
         Log.ForContext("UserFacing", true).Information("Log files are in {LogDirectory:l}. Backend and request files roll at 1 MB.", logDirectory);
-        Log.ForContext("UserFacing", true).Information("UDP conversation logging is {UdpLogging:l}; readable and JSON files roll at 10 MB.", udpLogging.Enabled ? "on" : "off");
+        Log.ForContext("UserFacing", true).Information("UDP conversation logging is {UdpLogging:l}; files roll at 10 MB and the newest 5 GB are kept.",
+            !udpLogging.Enabled ? "off" : udpLogging.Detail == UdpLogDetail.Full ? "on with full detail" : "on");
         Log.ForContext("UserFacing", true).Information("Full traffic recording is {Recording:l}. Ordinary diagnostic logs are always written.",
             app.Services.GetRequiredService<DetailedTrafficLog>().IsEnabled ? "on" : "off");
     });

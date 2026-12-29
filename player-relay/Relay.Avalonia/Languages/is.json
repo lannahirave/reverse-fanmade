@@ -101,7 +101,7 @@
   "RelayPorts": "GÁTTIR 5080 / 5081",
   "UdpLoggingOnButton": "UDP-ATVIKASKRÁR: KVEIKT",
   "UdpLoggingOffButton": "UDP-ATVIKASKRÁR: SLÖKKT",
-  "UdpLoggingDescription": "Skráir umferð spilara í læsilegar skrár og JSON-skrár í möppunni logs hjá bakendanum; ný skrá tekur við þegar skrá nær 10 MB. Stillingin er vistuð fyrir næstu ræsingar. Stöðvaðu bakendann til að breyta henni.",
+  "UdpLoggingDescription": "Skráir umferð spilara í JSON-skrár í möppunni logs hjá bakendanum; ný skrá tekur við þegar skrá nær 10 MB. Stillingin er vistuð fyrir næstu ræsingar. Stöðvaðu bakendann til að breyta henni.",
   "BackendHostTitle": "Gestgjafi bakenda",
   "BackendHostDescription": "Keyrðu sameiginlega þjóninn fyrir hópinn þinn.",
   "BackendFolderLabel": "BAKENDAMAPPA",

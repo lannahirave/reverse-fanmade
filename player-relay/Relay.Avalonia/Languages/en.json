@@ -101,7 +101,7 @@
   "RelayPorts": "PORTS 5080 / 5081",
   "UdpLoggingOnButton": "UDP LOGS: ON",
   "UdpLoggingOffButton": "UDP LOGS: OFF",
-  "UdpLoggingDescription": "Records player traffic in readable and JSON files in the backend logs folder; each file rolls at 10 MB. Saved for future starts. Stop the backend to change this setting.",
+  "UdpLoggingDescription": "Records player traffic in JSON files in the backend logs folder; each file rolls at 10 MB. Saved for future starts. Stop the backend to change this setting.",
   "BackendHostTitle": "Backend host",
   "BackendHostDescription": "Run the shared server for your group.",
   "BackendFolderLabel": "BACKEND FOLDER",

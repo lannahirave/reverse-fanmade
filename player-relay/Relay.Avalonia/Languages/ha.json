@@ -101,7 +101,7 @@
   "RelayPorts": "PORT 5080 / 5081",
   "UdpLoggingOnButton": "LOG NA UDP: A KUNNE",
   "UdpLoggingOffButton": "LOG NA UDP: A KASHE",
-  "UdpLoggingDescription": "Yana naɗar zirga-zirgar bayanan 'yan wasa a fayiloli masu sauƙin karantawa da na JSON a foldar logs ta backend; ana fara sabon fayil duk bayan 10 MB. Ana adana wannan saitin don gaba. Tsayar da backend don canza shi.",
+  "UdpLoggingDescription": "Yana naɗar zirga-zirgar bayanan 'yan wasa a fayilolin JSON a foldar logs ta backend; ana fara sabon fayil duk bayan 10 MB. Ana adana wannan saitin don gaba. Tsayar da backend don canza shi.",
   "BackendHostTitle": "Mai masauƙin backend",
   "BackendHostDescription": "Gudanar da sabar da ƙungiyarka za ta yi amfani da ita.",
   "BackendFolderLabel": "FOLDAR BACKEND",

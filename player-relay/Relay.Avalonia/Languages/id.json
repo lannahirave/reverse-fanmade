@@ -101,7 +101,7 @@
   "RelayPorts": "PORT 5080 / 5081",
   "UdpLoggingOnButton": "LOG UDP: AKTIF",
   "UdpLoggingOffButton": "LOG UDP: MATI",
-  "UdpLoggingDescription": "Merekam lalu lintas pemain ke file teks yang mudah dibaca dan file JSON di folder log backend; setiap file diganti baru pada 10 MB. Pengaturan ini tersimpan untuk seterusnya. Hentikan backend untuk mengubahnya.",
+  "UdpLoggingDescription": "Merekam lalu lintas pemain ke file JSON di folder log backend; setiap file diganti baru pada 10 MB. Pengaturan ini tersimpan untuk seterusnya. Hentikan backend untuk mengubahnya.",
   "BackendHostTitle": "Host backend",
   "BackendHostDescription": "Jalankan server bersama untuk grupmu.",
   "BackendFolderLabel": "FOLDER BACKEND",

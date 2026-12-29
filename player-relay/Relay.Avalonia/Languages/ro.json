@@ -101,7 +101,7 @@
   "RelayPorts": "PORTURI 5080 / 5081",
   "UdpLoggingOnButton": "JURNALE UDP: DA",
   "UdpLoggingOffButton": "JURNALE UDP: NU",
-  "UdpLoggingDescription": "Înregistrează traficul jucătorilor în fișiere lizibile și JSON, în folderul logs al backendului; la 10 MB se trece la un fișier nou. Setarea se păstrează pentru pornirile următoare. Oprește backendul ca să o schimbi.",
+  "UdpLoggingDescription": "Înregistrează traficul jucătorilor în fișiere JSON, în folderul logs al backendului; la 10 MB se trece la un fișier nou. Setarea se păstrează pentru pornirile următoare. Oprește backendul ca să o schimbi.",
   "BackendHostTitle": "Gazda backendului",
   "BackendHostDescription": "Rulează serverul comun pentru grupul tău.",
   "BackendFolderLabel": "FOLDERUL BACKEND",

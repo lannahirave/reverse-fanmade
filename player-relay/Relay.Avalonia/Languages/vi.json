@@ -101,7 +101,7 @@
   "RelayPorts": "CỔNG 5080 / 5081",
   "UdpLoggingOnButton": "NHẬT KÝ UDP: BẬT",
   "UdpLoggingOffButton": "NHẬT KÝ UDP: TẮT",
-  "UdpLoggingDescription": "Ghi lưu lượng của người chơi vào tệp dễ đọc và tệp JSON trong thư mục logs của backend; mỗi tệp đầy 10 MB sẽ chuyển sang tệp mới. Thiết lập này được lưu cho những lần chạy sau. Hãy dừng backend để thay đổi.",
+  "UdpLoggingDescription": "Ghi lưu lượng của người chơi vào tệp JSON trong thư mục logs của backend; mỗi tệp đầy 10 MB sẽ chuyển sang tệp mới. Thiết lập này được lưu cho những lần chạy sau. Hãy dừng backend để thay đổi.",
   "BackendHostTitle": "Host backend",
   "BackendHostDescription": "Chạy máy chủ chung cho cả nhóm.",
   "BackendFolderLabel": "THƯ MỤC BACKEND",

@@ -101,7 +101,7 @@
   "RelayPorts": "PORTI 5080 / 5081",
   "UdpLoggingOnButton": "KUMBUKUMBU ZA UDP: ZIMEWASHWA",
   "UdpLoggingOffButton": "KUMBUKUMBU ZA UDP: ZIMEZIMWA",
-  "UdpLoggingDescription": "Hurekodi data ya wachezaji katika faili zinazosomeka na faili za JSON kwenye folda ya logs ya backend; faili mpya huanzishwa kila baada ya 10 MB. Mpangilio huu huhifadhiwa kwa mara zijazo. Zima backend ili kuubadilisha.",
+  "UdpLoggingDescription": "Hurekodi data ya wachezaji katika faili za JSON kwenye folda ya logs ya backend; faili mpya huanzishwa kila baada ya 10 MB. Mpangilio huu huhifadhiwa kwa mara zijazo. Zima backend ili kuubadilisha.",
   "BackendHostTitle": "Mwenyeji wa backend",
   "BackendHostDescription": "Endesha seva ya pamoja kwa ajili ya kikundi chako.",
   "BackendFolderLabel": "FOLDA YA BACKEND",

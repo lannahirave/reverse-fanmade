@@ -101,7 +101,7 @@
   "RelayPorts": "PORDID 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOGID: SEES",
   "UdpLoggingOffButton": "UDP-LOGID: VÄLJAS",
-  "UdpLoggingDescription": "Salvestab mängijate liikluse loetavatesse ja JSON-failidesse serveri kaustas „logs“; iga 10 MB järel alustatakse uut faili. Säte jääb meelde ka järgmisteks käivitusteks. Selle muutmiseks peata server.",
+  "UdpLoggingDescription": "Salvestab mängijate liikluse JSON-failidesse serveri kaustas „logs“; iga 10 MB järel alustatakse uut faili. Säte jääb meelde ka järgmisteks käivitusteks. Selle muutmiseks peata server.",
   "BackendHostTitle": "Serveri võõrustaja",
   "BackendHostDescription": "Käivita oma seltskonnale ühine server.",
   "BackendFolderLabel": "SERVERI KAUST",

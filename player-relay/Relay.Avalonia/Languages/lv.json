@@ -101,7 +101,7 @@
   "RelayPorts": "PORTI 5080 / 5081",
   "UdpLoggingOnButton": "UDP ŽURNĀLI: IESLĒGTI",
   "UdpLoggingOffButton": "UDP ŽURNĀLI: IZSLĒGTI",
-  "UdpLoggingDescription": "Ieraksta spēlētāju datplūsmu lasāmos un JSON failos servera mapē „logs”; pēc 10 MB sākas jauns fails. Iestatījums tiek saglabāts nākamajām palaišanas reizēm. Lai to mainītu, apturiet serveri.",
+  "UdpLoggingDescription": "Ieraksta spēlētāju datplūsmu JSON failos servera mapē „logs”; pēc 10 MB sākas jauns fails. Iestatījums tiek saglabāts nākamajām palaišanas reizēm. Lai to mainītu, apturiet serveri.",
   "BackendHostTitle": "Servera rīkotājs",
   "BackendHostDescription": "Palaidiet kopīgu serveri savai grupai.",
   "BackendFolderLabel": "SERVERA MAPE",

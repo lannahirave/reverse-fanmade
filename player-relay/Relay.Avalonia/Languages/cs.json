@@ -101,7 +101,7 @@
   "RelayPorts": "PORTY 5080 / 5081",
   "UdpLoggingOnButton": "LOGY UDP: ZAPNUTO",
   "UdpLoggingOffButton": "LOGY UDP: VYPNUTO",
-  "UdpLoggingDescription": "Zaznamenává provoz hráčů do čitelných souborů a souborů JSON ve složce logů backendu; po dosažení 10 MB se začne nový soubor. Nastavení platí i pro další spuštění. Chcete-li je změnit, zastavte backend.",
+  "UdpLoggingDescription": "Zaznamenává provoz hráčů do souborů JSON ve složce logů backendu; po dosažení 10 MB se začne nový soubor. Nastavení platí i pro další spuštění. Chcete-li je změnit, zastavte backend.",
   "BackendHostTitle": "Hostitel backendu",
   "BackendHostDescription": "Spusťte společný server pro svou skupinu.",
   "BackendFolderLabel": "SLOŽKA BACKENDU",

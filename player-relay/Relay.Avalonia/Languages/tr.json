@@ -101,7 +101,7 @@
   "RelayPorts": "PORTLAR 5080 / 5081",
   "UdpLoggingOnButton": "UDP GÜNLÜKLERİ: AÇIK",
   "UdpLoggingOffButton": "UDP GÜNLÜKLERİ: KAPALI",
-  "UdpLoggingDescription": "Oyuncu trafiğini backend'in logs klasöründe okunabilir dosyalara ve JSON dosyalarına kaydeder; her dosya 10 MB olunca yenisine geçilir. Ayar sonraki başlatmalar için saklanır. Değiştirmek için backend'i durdur.",
+  "UdpLoggingDescription": "Oyuncu trafiğini backend'in logs klasöründe JSON dosyalarına kaydeder; her dosya 10 MB olunca yenisine geçilir. Ayar sonraki başlatmalar için saklanır. Değiştirmek için backend'i durdur.",
   "BackendHostTitle": "Backend sunucusu kur",
   "BackendHostDescription": "Grubun için ortak sunucuyu çalıştır.",
   "BackendFolderLabel": "BACKEND KLASÖRÜ",

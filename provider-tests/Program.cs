@@ -4,7 +4,7 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        if (args is ["--udp-tests"]) { UdpLoggingTests.Run(); await NetworkTests.ProviderSmoke(); await NetworkTests.ProviderSmoke(failedUdpLog: true); return 0; }
+        if (args is ["--udp-tests"]) { UdpLoggingTests.Run(); await NetworkTests.ProviderSmoke(); await NetworkTests.ProviderSmoke(detail: ReVerse.Capture.Logging.UdpLogDetail.Messages); await NetworkTests.ProviderSmoke(failedUdpLog: true); return 0; }
         if (args is ["--logging-tests"]) { LoggingTests.Run(); NotificationLifetimeTests.Run(); return 0; }
         if (args is ["--access-tests"])
         {
@@ -80,6 +80,8 @@ internal static class Program
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider smoke: {error}"); }
         try { await NetworkTests.MembershipReduction(); Console.WriteLine("PASS real provider single-member reduction preserves the remaining transport"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider single-member reduction: {error}"); }
+        try { await NetworkTests.ProviderSmoke(detail: ReVerse.Capture.Logging.UdpLogDetail.Messages); Console.WriteLine("PASS real provider with the default UDP logging detail"); }
+        catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real provider with the default UDP logging detail: {error}"); }
         try { await NetworkTests.ProviderSmoke(true); Console.WriteLine("PASS real provider copy-only peer diagnostics and persisted ready/CRC observations"); }
         catch (Exception error) { ++failures; Console.Error.WriteLine($"FAIL real peer diagnostics: {error}"); }
         try { await NetworkTests.Timing(); Console.WriteLine("PASS real provider connection, forwarding and close timing"); }

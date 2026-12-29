@@ -101,7 +101,7 @@
   "RelayPorts": "連接埠 5080 / 5081",
   "UdpLoggingOnButton": "UDP 記錄：開啟",
   "UdpLoggingOffButton": "UDP 記錄：關閉",
-  "UdpLoggingDescription": "將玩家流量以易讀格式和 JSON 檔案記錄到後端的 logs 資料夾；每個檔案達 10 MB 就換新檔。此設定會保留到之後啟動時使用。要變更設定，請先停止後端。",
+  "UdpLoggingDescription": "將玩家流量以JSON 檔案記錄到後端的 logs 資料夾；每個檔案達 10 MB 就換新檔。此設定會保留到之後啟動時使用。要變更設定，請先停止後端。",
   "BackendHostTitle": "後端主機",
   "BackendHostDescription": "為大家架設共用伺服器。",
   "BackendFolderLabel": "後端資料夾",

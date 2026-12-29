@@ -101,7 +101,7 @@
   "RelayPorts": "PORT 5080 / 5081",
   "UdpLoggingOnButton": "LOG UDP: HIDUP",
   "UdpLoggingOffButton": "LOG UDP: MATI",
-  "UdpLoggingDescription": "Merekodkan trafik pemain ke fail teks yang mudah dibaca dan fail JSON dalam folder log backend; setiap fail diganti baharu pada 10 MB. Tetapan ini disimpan untuk seterusnya. Hentikan backend untuk mengubahnya.",
+  "UdpLoggingDescription": "Merekodkan trafik pemain ke fail JSON dalam folder log backend; setiap fail diganti baharu pada 10 MB. Tetapan ini disimpan untuk seterusnya. Hentikan backend untuk mengubahnya.",
   "BackendHostTitle": "Hos backend",
   "BackendHostDescription": "Jalankan pelayan kongsi untuk kumpulan anda.",
   "BackendFolderLabel": "FOLDER BACKEND",

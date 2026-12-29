@@ -101,7 +101,7 @@
   "RelayPorts": "PORTOVI 5080 / 5081",
   "UdpLoggingOnButton": "UDP LOGOVI: UKLJ.",
   "UdpLoggingOffButton": "UDP LOGOVI: ISKLJ.",
-  "UdpLoggingDescription": "Bilježi saobraćaj igrača u čitljive i JSON datoteke u folderu s logovima backenda; na 10 MB počinje nova datoteka. Postavka se pamti za naredna pokretanja. Da biste je promijenili, zaustavite backend.",
+  "UdpLoggingDescription": "Bilježi saobraćaj igrača u JSON datoteke u folderu s logovima backenda; na 10 MB počinje nova datoteka. Postavka se pamti za naredna pokretanja. Da biste je promijenili, zaustavite backend.",
   "BackendHostTitle": "Domaćin backenda",
   "BackendHostDescription": "Pokrenite zajednički server za svoju ekipu.",
   "BackendFolderLabel": "FOLDER BACKENDA",

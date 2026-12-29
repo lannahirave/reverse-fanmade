@@ -101,7 +101,7 @@
   "RelayPorts": "ポート 5080 / 5081",
   "UdpLoggingOnButton": "UDP ログ：オン",
   "UdpLoggingOffButton": "UDP ログ：オフ",
-  "UdpLoggingDescription": "プレイヤーの通信を、バックエンドの logs フォルダーに読める形式のファイルと JSON ファイルで記録します。ファイルは 10 MB ごとに切り替わります。この設定は次回以降の起動にも引き継がれます。変更するにはバックエンドを停止してください。",
+  "UdpLoggingDescription": "プレイヤーの通信を、バックエンドの logs フォルダーにJSON ファイルで記録します。ファイルは 10 MB ごとに切り替わります。この設定は次回以降の起動にも引き継がれます。変更するにはバックエンドを停止してください。",
   "BackendHostTitle": "バックエンドのホスト",
   "BackendHostDescription": "グループ用の共有サーバーを動かします。",
   "BackendFolderLabel": "バックエンドのフォルダー",

@@ -101,7 +101,7 @@
   "RelayPorts": "POORTE 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOGS: AAN",
   "UdpLoggingOffButton": "UDP-LOGS: AF",
-  "UdpLoggingDescription": "Teken spelerverkeer aan in leesbare en JSON-lêers in die backend se logs-vouer; elke lêer word by 10 MB deur ’n nuwe een vervang. Word vir latere kere gestoor. Stop die backend om hierdie instelling te verander.",
+  "UdpLoggingDescription": "Teken spelerverkeer aan in JSON-lêers in die backend se logs-vouer; elke lêer word by 10 MB deur ’n nuwe een vervang. Word vir latere kere gestoor. Stop die backend om hierdie instelling te verander.",
   "BackendHostTitle": "Backend-gasheer",
   "BackendHostDescription": "Laat die gedeelde bediener vir jou groep loop.",
   "BackendFolderLabel": "BACKEND-VOUER",

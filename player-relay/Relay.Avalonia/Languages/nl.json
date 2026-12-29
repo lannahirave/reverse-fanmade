@@ -101,7 +101,7 @@
   "RelayPorts": "POORTEN 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOGS: AAN",
   "UdpLoggingOffButton": "UDP-LOGS: UIT",
-  "UdpLoggingDescription": "Legt het spelersverkeer vast in leesbare bestanden en JSON-bestanden in de map logs van de backend; bij 10 MB begint telkens een nieuw bestand. Blijft bewaard voor volgende keren. Stop de backend om deze instelling te wijzigen.",
+  "UdpLoggingDescription": "Legt het spelersverkeer vast in JSON-bestanden in de map logs van de backend; bij 10 MB begint telkens een nieuw bestand. Blijft bewaard voor volgende keren. Stop de backend om deze instelling te wijzigen.",
   "BackendHostTitle": "Backendhost",
   "BackendHostDescription": "Draai de gedeelde server voor je groep.",
   "BackendFolderLabel": "BACKENDMAP",

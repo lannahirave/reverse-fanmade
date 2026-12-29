@@ -101,7 +101,7 @@
   "RelayPorts": "PORTLAR 5080 / 5081",
   "UdpLoggingOnButton": "UDP ŽURNALY: AÇYK",
   "UdpLoggingOffButton": "UDP ŽURNALY: ÖÇÜK",
-  "UdpLoggingDescription": "Oýunçylaryň trafigini backendiň logs bukjasyndaky okalýan we JSON faýllaryna ýazýar; her faýl 10 MB bolanda täzesi başlanýar. Saýlaw indiki işe girizmeler üçin saklanýar. Üýtgetmek üçin backendi duruzyň.",
+  "UdpLoggingDescription": "Oýunçylaryň trafigini backendiň logs bukjasyndaky JSON faýllaryna ýazýar; her faýl 10 MB bolanda täzesi başlanýar. Saýlaw indiki işe girizmeler üçin saklanýar. Üýtgetmek üçin backendi duruzyň.",
   "BackendHostTitle": "Backend serwerini aç",
   "BackendHostDescription": "Toparyňyz üçin umumy serweri işe giriziň.",
   "BackendFolderLabel": "BACKEND BUKJASY",

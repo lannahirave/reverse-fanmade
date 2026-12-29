@@ -65,17 +65,19 @@ UDP logging is disabled by default, independently of full HTTP/traffic recording
 
 In the Avalonia app, open **Backend host** and select **Allow UDP logging** before starting the backend. The choice is saved for future starts and is independent of the relay detailed-logging control. Stop the backend to change it. The generated command explicitly sets UDP logging on or off.
 
-Two files are written under `Capture:LogDirectory`:
+Events are written to `udp-YYYYMMDD.jsonl` under `Capture:LogDirectory`: an explanation, sender/recipient, session/connection IDs, decoded fields, the exact payload bytes as hex and UTF-8 where valid.
 
-- `udp-YYYYMMDD.log`: explanations, sender/recipient, session/connection IDs, decoded fields and hex dumps.
-- `udp-YYYYMMDD.jsonl`: the same events with structured fields, exact Base64/hex payloads and UTF-8 where valid.
+The file rolls daily and at **10,000,000 bytes (10 MB)**, completing the current event before rotation. The newest 500 files (5 GB) are kept; older `udp-*.jsonl` files are deleted when a new one is started. Follow forwarded messages using `forwardingId`.
 
-Both roll daily and at **10,000,000 bytes (10 MB)**, completing the current event before rotation. Their file numbers can differ because the formats have different sizes. Match records using `eventId`; follow forwarded messages using `forwardingId`. Existing logs retain their 1 MB policy. No automatic file deletion is enabled.
+`UdpLogging:Detail` (environment: `UdpLogging__Detail`) selects what is recorded:
 
-The log records datagrams, authentication-to-endpoint mapping, packet sequences, fragments, assembled messages, duplicate packets, routing decisions, per-recipient queue acceptance, sends, retries, acknowledgments, rejection reasons and closure counts. Outgoing datagrams include their originating wire sequence when available. Incoming datagrams and plaintext link through the endpoint/connection; DTLS framing does not imply a one-to-one packet mapping. An acknowledgment confirms transport receipt, not gameplay processing. Forwarded peer data currently uses an unreliable channel and is not retransmitted by the backend.
+- `Messages` (default): one event per forwarded message and recipient (`forward_queued`) with the complete message, plus connections, disconnections, rejected and dropped messages, retransmissions and closure counts.
+- `Full`: additionally every step of every message: datagrams, decrypted packets, packet sequences, fragments, assembled messages, duplicate packets, queue removal, sends and acknowledgments. This is about ten times as many events; use it for a short session with few players.
+
+With `Full`, outgoing datagrams include their originating wire sequence when available. Incoming datagrams and plaintext link through the endpoint/connection; DTLS framing does not imply a one-to-one packet mapping. An acknowledgment confirms transport receipt, not gameplay processing. Forwarded peer data currently uses an unreliable channel and is not retransmitted by the backend.
 
 Unencrypted DTLS handshake contents, registration credentials, and incoming fragment bytes that could contain split credentials are omitted. Malformed plaintext with unknown credential locations is omitted. Complete non-credential messages and forwarded peer blocks retain their bytes. Known peer fields are decoded; unknown gameplay data is not labeled as positions or actions. Logging does not capture traffic that bypasses the backend. The separate opt-in full-traffic log keeps its existing capture behavior.
 
-Formatting and file writes run on a background worker. `UdpLogging:QueueCapacity` limits pending record count; `UdpLogging:MaxQueuedBytes` limits copied payload bytes plus a 4 KiB allowance per record. Queue overload creates a `logging_gap` event and console warning with dropped-record counts. File failures are reported on the console; records that cannot be written are not retried, and one file may be incomplete independently of the other. Shutdown drains accepted events after network workers stop. Abrupt process termination can lose queued records.
+Formatting and file writes run on a background worker. `UdpLogging:QueueCapacity` limits pending record count; `UdpLogging:MaxQueuedBytes` limits copied payload bytes plus a 4 KiB allowance per record. When the queue is full, further events are counted and skipped. A `logging_gap` event and a console warning report the dropped-record counts, at most once a second and once more at shutdown. File failures are reported on the console; records that cannot be written are not retried. Shutdown drains accepted events after network workers stop. Abrupt process termination can lose queued records.
 
-`Capture__LogRetentionDays` deletes `.jsonl`, `.log` and `.txt` files in the log folder that were last written more than that many days ago, checked every 6 hours. The default 0 keeps every file; a backend with `Server__Enabled=true` keeps 14 days.
+`Capture__LogRetentionDays` deletes `.jsonl`, `.log` and `.txt` files in the log folder that were last written more than that many days ago, checked every 6 hours. The default 0 keeps every file apart from the UDP limit above; a backend with `Server__Enabled=true` keeps 14 days.

@@ -101,7 +101,7 @@
   "RelayPorts": "PORTS 5080 / 5081",
   "UdpLoggingOnButton": "LOGS UDP: MIXGĦULA",
   "UdpLoggingOffButton": "LOGS UDP: MITFIJA",
-  "UdpLoggingDescription": "Jirreġistra t-traffiku tal-plejers f'fajls li jinqraw u f'fajls JSON fil-folder tal-logs tas-server; jinbeda fajl ġdid kull 10 MB. Jibqa' ssejvjat għad-darbiet li jmiss. Waqqaf is-server biex tibdel dan is-setting.",
+  "UdpLoggingDescription": "Jirreġistra t-traffiku tal-plejers f'fajls JSON fil-folder tal-logs tas-server; jinbeda fajl ġdid kull 10 MB. Jibqa' ssejvjat għad-darbiet li jmiss. Waqqaf is-server biex tibdel dan is-setting.",
   "BackendHostTitle": "Host tas-server",
   "BackendHostDescription": "Ħaddem is-server komuni għall-grupp tiegħek.",
   "BackendFolderLabel": "FOLDER TAS-SERVER",

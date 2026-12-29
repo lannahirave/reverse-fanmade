@@ -101,7 +101,7 @@
   "RelayPorts": "PORTE 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOGFILER: TIL",
   "UdpLoggingOffButton": "UDP-LOGFILER: FRA",
-  "UdpLoggingDescription": "Gemmer spillertrafik i læsbare filer og JSON-filer i mappen logs hos backenden; hver gang en fil når 10 MB, startes en ny. Huskes til næste start. Stop backenden for at ændre indstillingen.",
+  "UdpLoggingDescription": "Gemmer spillertrafik i JSON-filer i mappen logs hos backenden; hver gang en fil når 10 MB, startes en ny. Huskes til næste start. Stop backenden for at ændre indstillingen.",
   "BackendHostTitle": "Backendvært",
   "BackendHostDescription": "Kør den fælles server for din gruppe.",
   "BackendFolderLabel": "BACKENDMAPPE",

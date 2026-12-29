@@ -101,7 +101,7 @@
   "RelayPorts": "PORT 5080 / 5081",
   "UdpLoggingOnButton": "UDP LOG: BUKAS",
   "UdpLoggingOffButton": "UDP LOG: PATAY",
-  "UdpLoggingDescription": "Itinatala ang traffic ng mga manlalaro sa mga nababasang file at JSON file sa logs folder ng backend; napapalitan ng bagong file kada 10 MB. Nase-save ito para sa mga susunod na pagsisimula. Ihinto ang backend para baguhin ito.",
+  "UdpLoggingDescription": "Itinatala ang traffic ng mga manlalaro sa mga JSON file sa logs folder ng backend; napapalitan ng bagong file kada 10 MB. Nase-save ito para sa mga susunod na pagsisimula. Ihinto ang backend para baguhin ito.",
   "BackendHostTitle": "Host ng backend",
   "BackendHostDescription": "Patakbuhin ang shared server para sa grupo mo.",
   "BackendFolderLabel": "FOLDER NG BACKEND",

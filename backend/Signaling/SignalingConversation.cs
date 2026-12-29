@@ -223,7 +223,7 @@ public sealed class SignalingConversation(SignalingOptions options, SignalingDir
         {
             var result = directory.Deliver(peer.Session, target.Account,
                 new(4, 1, 0x10, output.ToArray(), 0x42, forwardingId, current.Account) { ArrivedAt = arrivedAt }, connection);
-            udp?.Record(result == DeliveryResult.Queued ? "forward_queued" : "forward_dropped", connection, peer.Session,
+            if (udp?.HasRoom(block.Length) == true) udp.Record(result == DeliveryResult.Queued ? "forward_queued" : "forward_dropped", connection, peer.Session,
                 current.Account, target.Account, forwardingId,
                 new JsonObject { ["senderNumber"] = current.Number, ["recipientNumber"] = target.Number, ["senderNonce"] = senderNonce, ["destinationNonce"] = destinationNonce,
                     ["reason"] = result switch

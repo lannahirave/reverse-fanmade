@@ -31,7 +31,7 @@ internal static class NetworkTests
         return ((IPEndPoint)socket.LocalEndPoint!).Port;
     }
 
-    internal static async Task ProviderSmoke(bool peerDiagnostics = false, bool failedUdpLog = false)
+    internal static async Task ProviderSmoke(bool peerDiagnostics = false, bool failedUdpLog = false, UdpLogDetail detail = UdpLogDetail.Full)
     {
         const string session = "network-room";
         var options = Room.NewOptions();
@@ -45,7 +45,7 @@ internal static class NetworkTests
         using var detailed = new DetailedTrafficLog(folder);
         var udpFolder = Path.Combine(folder, "udp");
         if (failedUdpLog) { System.IO.Directory.CreateDirectory(folder); File.WriteAllText(udpFolder, "not a directory"); }
-        using var udp = new UdpTrafficLog(udpFolder, new UdpLogOptions { Enabled = true });
+        using var udp = new UdpTrafficLog(udpFolder, new UdpLogOptions { Enabled = true, Detail = detail });
         using var provider = new SignalingProvider(options, directory, log, detailed, NullLogger<SignalingProvider>.Instance, udp);
         var endpoint = new IPEndPoint(IPAddress.Loopback, options.Port);
         var credentials = new List<Credential>();
@@ -124,7 +124,7 @@ internal static class NetworkTests
         }
         finally { await provider.StopAsync(CancellationToken.None); }
         await udp.DisposeAsync();
-        if (!failedUdpLog) UdpLoggingTests.CheckNetwork(udpFolder, credentials);
+        if (!failedUdpLog) UdpLoggingTests.CheckNetwork(udpFolder, credentials, detail);
         Assert.That(!directory.IsListening, "stopped provider advertises listening");
         using (var rebound = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
         {

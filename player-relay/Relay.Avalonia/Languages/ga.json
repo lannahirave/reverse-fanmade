@@ -101,7 +101,7 @@
   "RelayPorts": "POIRT 5080 / 5081",
   "UdpLoggingOnButton": "LOGAÍ UDP: AR SIÚL",
   "UdpLoggingOffButton": "LOGAÍ UDP: AS",
-  "UdpLoggingDescription": "Taifeadann sé trácht na n-imreoirí i gcomhaid inléite agus JSON i bhfillteán logaí an fhreastalaí; tosaítear comhad nua ag 10 MB. Sábháiltear é do na chéad tosuithe eile. Stop an freastalaí chun an socrú seo a athrú.",
+  "UdpLoggingDescription": "Taifeadann sé trácht na n-imreoirí i gcomhaid JSON i bhfillteán logaí an fhreastalaí; tosaítear comhad nua ag 10 MB. Sábháiltear é do na chéad tosuithe eile. Stop an freastalaí chun an socrú seo a athrú.",
   "BackendHostTitle": "Óstach an fhreastalaí",
   "BackendHostDescription": "Rith an freastalaí comhroinnte do do ghrúpa.",
   "BackendFolderLabel": "FILLTEÁN AN FHREASTALAÍ",

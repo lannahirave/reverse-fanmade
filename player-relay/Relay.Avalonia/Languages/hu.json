@@ -101,7 +101,7 @@
   "RelayPorts": "PORTOK 5080 / 5081",
   "UdpLoggingOnButton": "UDP-NAPLÓ: BE",
   "UdpLoggingOffButton": "UDP-NAPLÓ: KI",
-  "UdpLoggingDescription": "A játékosok forgalmát olvasható és JSON-fájlokba rögzíti a szerver „logs” mappájában; 10 MB-onként új fájl kezdődik. A beállítás a következő indításokra is megmarad. A módosításához állítsd le a szervert.",
+  "UdpLoggingDescription": "A játékosok forgalmát JSON-fájlokba rögzíti a szerver „logs” mappájában; 10 MB-onként új fájl kezdődik. A beállítás a következő indításokra is megmarad. A módosításához állítsd le a szervert.",
   "BackendHostTitle": "Szerver házigazdája",
   "BackendHostDescription": "Futtasd a csapat közös szerverét.",
   "BackendFolderLabel": "SZERVER MAPPÁJA",

@@ -101,7 +101,7 @@
   "RelayPorts": "VRATA 5080 / 5081",
   "UdpLoggingOnButton": "DNEVNIKI UDP: VKLOP",
   "UdpLoggingOffButton": "DNEVNIKI UDP: IZKLOP",
-  "UdpLoggingDescription": "Beleži promet igralcev v berljive datoteke in datoteke JSON v mapi z dnevniki zalednega strežnika; pri 10 MB se začne nova datoteka. Nastavitev velja tudi za naslednje zagone. Če jo želite spremeniti, ustavite zaledni strežnik.",
+  "UdpLoggingDescription": "Beleži promet igralcev v datoteke JSON v mapi z dnevniki zalednega strežnika; pri 10 MB se začne nova datoteka. Nastavitev velja tudi za naslednje zagone. Če jo želite spremeniti, ustavite zaledni strežnik.",
   "BackendHostTitle": "Gostitelj strežnika",
   "BackendHostDescription": "Zaženite skupni strežnik za svojo skupino.",
   "BackendFolderLabel": "MAPA STREŽNIKA",

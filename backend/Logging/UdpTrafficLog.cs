@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using ReVerse.Capture.Serialization;
@@ -9,9 +9,12 @@ using Serilog;
 
 namespace ReVerse.Capture.Logging;
 
+public enum UdpLogDetail { Messages, Full }
+
 public sealed class UdpLogOptions
 {
     public bool Enabled { get; set; }
+    public UdpLogDetail Detail { get; set; }
     public int QueueCapacity { get; set; } = 2048;
     public int MaxQueuedBytes { get; set; } = 16 * 1024 * 1024;
 
@@ -19,6 +22,8 @@ public sealed class UdpLogOptions
     {
         if (QueueCapacity is < 1 or > 16384 || MaxQueuedBytes is < 4096 or > 64 * 1024 * 1024)
             throw new ArgumentException("UDP logging queue limits are out of range.");
+        if (!Enum.IsDefined(Detail))
+            throw new ArgumentException("UDP logging detail must be messages or full.");
     }
 }
 
@@ -29,6 +34,9 @@ public sealed record UdpLogRecord(string EventId, DateTimeOffset TimestampUtc, s
 public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
 {
     public const long FileSizeLimitBytes = 10_000_000;
+    public const int RetainedFileCount = 500;
+    private const long RecordCost = 4096;
+    private static readonly TimeSpan DropReportInterval = TimeSpan.FromSeconds(1);
     private readonly object enqueueGate = new();
     private readonly UdpLogOptions options;
     private readonly Channel<UdpLogRecord> queue;
@@ -36,13 +44,14 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
     private readonly string run = Guid.NewGuid().ToString("N");
     private readonly Action<UdpLogRecord> write;
     private readonly JsonFileLog? jsonFile;
-    private readonly JsonFileLog? textFile;
     private long nextId;
     private long queuedBytes;
     private long dropped;
     private long reportedDrops;
+    private long lastDropReport;
     private int closed;
     public bool Enabled => options.Enabled && Volatile.Read(ref closed) == 0;
+    public bool IsFullDetail => Enabled && options.Detail == UdpLogDetail.Full;
     public long DroppedRecords => Interlocked.Read(ref dropped);
 
     public UdpTrafficLog(string directory, UdpLogOptions options)
@@ -52,10 +61,8 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         queue = Channel.CreateBounded<UdpLogRecord>(new BoundedChannelOptions(options.QueueCapacity) { SingleReader = true });
         if (options.Enabled)
         {
-            jsonFile = new JsonFileLog(directory, "udp", FileSizeLimitBytes);
-            textFile = new JsonFileLog(directory, "udp", FileSizeLimitBytes, ".log");
-            jsonFile.Failed += _ => Failure("JSON");
-            textFile.Failed += _ => Failure("readable");
+            jsonFile = new JsonFileLog(directory, "udp", FileSizeLimitBytes, RetainedFileCount);
+            jsonFile.Failed += _ => Failure();
         }
         write = WriteFiles;
         writer = Task.Run(Drain);
@@ -70,8 +77,19 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         writer = Task.Run(Drain);
     }
 
-    private static void Failure(string format) => Log.ForContext("UserFacing", true)
-        .Warning("Cannot write the {Format} UDP log. Check the log folder and available disk space.", format);
+    private static void Failure() => Log.ForContext("UserFacing", true)
+        .Warning("Cannot write the UDP log. Check the log folder and available disk space.");
+
+    public bool HasRoom(int payloadBytes)
+    {
+        if (!Enabled) return false;
+        if (queue.Reader.Count < options.QueueCapacity
+            && Interlocked.Read(ref queuedBytes) + payloadBytes + RecordCost <= options.MaxQueuedBytes) return true;
+        Interlocked.Increment(ref dropped);
+        return false;
+    }
+
+    public bool HasRoomForStep(int payloadBytes) => IsFullDetail && HasRoom(payloadBytes);
 
     public void Record(string stage, string? connection = null, string? session = null,
         string? sender = null, string? recipient = null, string? forwardingId = null,
@@ -80,7 +98,7 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         lock (enqueueGate)
         {
             if (!Enabled) return;
-            var cost = bytes.Length + 4096L;
+            var cost = bytes.Length + RecordCost;
             if (Interlocked.Add(ref queuedBytes, cost) > options.MaxQueuedBytes)
             {
                 Interlocked.Add(ref queuedBytes, -cost);
@@ -103,14 +121,14 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         {
             await foreach (var record in queue.Reader.ReadAllAsync())
             {
-                try { ReportDrops(); write(record); }
+                try { ReportDrops(final: false); write(record); }
                 catch (Exception exception)
                 {
                     Log.ForContext("UserFacing", true).Error(exception, "A UDP log record could not be written. Network forwarding continues.");
                 }
-                finally { Interlocked.Add(ref queuedBytes, -(record.Bytes.Length + 4096L)); }
+                finally { Interlocked.Add(ref queuedBytes, -(record.Bytes.Length + RecordCost)); }
             }
-            try { ReportDrops(); }
+            try { ReportDrops(final: true); }
             catch (Exception exception)
             {
                 Log.ForContext("UserFacing", true).Error(exception, "The final UDP logging gap could not be written.");
@@ -118,18 +136,16 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
         }
         finally
         {
-            foreach (var file in new[] { jsonFile, textFile })
-            {
-                try { file?.Dispose(); }
-                catch (IOException) { Failure("final"); }
-            }
+            try { jsonFile?.Dispose(); }
+            catch (IOException) { Failure(); }
         }
     }
 
-    private void ReportDrops()
+    private void ReportDrops(bool final)
     {
         var total = DroppedRecords;
-        if (total == reportedDrops) return;
+        if (total == reportedDrops || !final && Stopwatch.GetElapsedTime(lastDropReport) < DropReportInterval) return;
+        lastDropReport = Stopwatch.GetTimestamp();
         write(new UdpLogRecord(run + ":" + Interlocked.Increment(ref nextId), DateTimeOffset.UtcNow,
             "logging_gap", null, null, null, null, null,
             new JsonObject { ["droppedSinceLastReport"] = total - reportedDrops, ["droppedTotal"] = total }, [], "bytes"));
@@ -140,28 +156,13 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
     private void WriteFiles(UdpLogRecord record)
     {
         var payload = UdpPayload.Describe(record.Bytes, record.PayloadKind);
-        var description = DescribeStage(record.Stage);
         var line = new JsonObject
         {
-            ["description"] = description, ["schemaVersion"] = 1, ["eventId"] = record.EventId, ["timestampUtc"] = record.TimestampUtc, ["stage"] = record.Stage, ["connection"] = record.Connection,
+            ["description"] = DescribeStage(record.Stage), ["schemaVersion"] = 2, ["eventId"] = record.EventId, ["timestampUtc"] = record.TimestampUtc, ["stage"] = record.Stage, ["connection"] = record.Connection,
             ["session"] = record.Session, ["sender"] = record.Sender, ["recipient"] = record.Recipient, ["forwardingId"] = record.ForwardingId, ["details"] = record.Details, ["payload"] = payload.ToJson()
         }.ToJsonString();
         jsonFile?.Write(line);
-        var text = new StringBuilder()
-            .AppendLine($"[{record.TimestampUtc:O}] {description} ({record.Stage})  event={record.EventId}")
-            .AppendLine($"  {record.Sender ?? "unknown"} -> {record.Recipient ?? "unknown"}")
-            .AppendLine($"  session={record.Session ?? "unassigned"} connection={record.Connection ?? "unassigned"} forwarding={record.ForwardingId ?? "none"}")
-            .AppendLine("  details: " + Text(record.Details))
-            .AppendLine("  decoded: " + Text(payload.Decoded))
-            .AppendLine($"  payload: {payload.ByteCount} bytes; {payload.Note}");
-        if (payload.Hex is not null)
-            for (var offset = 0; offset < payload.Hex.Length; offset += 64)
-                text.AppendLine($"    {offset / 2:x6}: {payload.Hex.Substring(offset, Math.Min(64, payload.Hex.Length - offset))}");
-        if (payload.Utf8 is not null) text.AppendLine("  text: \"" + JsonEncodedText.Encode(payload.Utf8) + "\"");
-        textFile?.Write(text.ToString().TrimEnd());
     }
-
-    private static string Text(JsonNode? value) => value?.ToJsonString() ?? "null";
 
     private static string DescribeStage(string stage) => stage switch
     {
@@ -195,14 +196,14 @@ public sealed class UdpTrafficLog : IDisposable, IAsyncDisposable
     public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 }
 
-internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, string? Utf8, string Note, JsonNode? Decoded)
+internal sealed record UdpPayload(int ByteCount, string? Hex, string? Utf8, string Note, JsonNode? Decoded)
 {
     private static readonly UTF8Encoding Utf8Encoding = new(false, true);
     internal static UdpPayload Describe(byte[] bytes, string kind)
     {
         JsonNode? decoded = null;
         var note = "Exact bytes; gameplay meaning is not inferred.";
-        if (kind == "registration") return new(bytes.Length, null, null, null, "Registration credential omitted.", null);
+        if (kind == "registration") return new(bytes.Length, null, null, "Registration credential omitted.", null);
         if (kind == "datagram")
         {
             var records = new JsonArray();
@@ -223,7 +224,7 @@ internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, st
                 offset += 13 + size;
             }
             decoded = records;
-            if (handshake) return new(bytes.Length, null, null, null, "Unencrypted DTLS handshake contents omitted to exclude credentials.", decoded);
+            if (handshake) return new(bytes.Length, null, null, "Unencrypted DTLS handshake contents omitted to exclude credentials.", decoded);
         }
         if (kind is "wire_in" or "wire_out")
         {
@@ -245,11 +246,11 @@ internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, st
                     }).ToJsonArray()
                 };
                 if (kind == "wire_in" && packet.Contents.Any(c => c is WireFragment))
-                    return new(bytes.Length, null, null, null, "Incoming fragment bytes omitted to exclude split registration credentials. Non-credential assembled messages are logged separately.", decoded);
+                    return new(bytes.Length, null, null, "Incoming fragment bytes omitted to exclude split registration credentials. Non-credential assembled messages are logged separately.", decoded);
             }
             catch (WireFormatException error)
             {
-                return new(bytes.Length, null, null, null, "Invalid plaintext omitted because credential boundaries are unknown.", new JsonObject { ["error"] = error.Message });
+                return new(bytes.Length, null, null, "Invalid plaintext omitted because credential boundaries are unknown.", new JsonObject { ["error"] = error.Message });
             }
         }
         if (kind == "peer")
@@ -271,6 +272,6 @@ internal sealed record UdpPayload(int ByteCount, string? Hex, string? Base64, st
         }
         string? utf8;
         try { utf8 = Utf8Encoding.GetString(bytes); } catch (DecoderFallbackException) { utf8 = null; }
-        return new(bytes.Length, Convert.ToHexString(bytes), Convert.ToBase64String(bytes), utf8, note, decoded);
+        return new(bytes.Length, Convert.ToHexString(bytes), utf8, note, decoded);
     }
 }

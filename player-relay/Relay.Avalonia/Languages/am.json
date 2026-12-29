@@ -101,7 +101,7 @@
   "RelayPorts": "ፖርቶች 5080 / 5081",
   "UdpLoggingOnButton": "UDP ሎጎች፦ በርቷል",
   "UdpLoggingOffButton": "UDP ሎጎች፦ ጠፍቷል",
-  "UdpLoggingDescription": "የተጫዋቾችን የኔትወርክ ትራፊክ በሰርቨሩ የሎግ አቃፊ ውስጥ በሚነበቡ እና በJSON ፋይሎች ይመዘግባል፤ እያንዳንዱ ፋይል 10 MB ሲደርስ አዲስ ይጀምራል። ለቀጣይ ማስጀመሪያዎች ይቀመጣል። ይህን ቅንብር ለመቀየር ሰርቨሩን ያቁሙ።",
+  "UdpLoggingDescription": "የተጫዋቾችን የኔትወርክ ትራፊክ በሰርቨሩ የሎግ አቃፊ ውስጥ በJSON ፋይሎች ይመዘግባል፤ እያንዳንዱ ፋይል 10 MB ሲደርስ አዲስ ይጀምራል። ለቀጣይ ማስጀመሪያዎች ይቀመጣል። ይህን ቅንብር ለመቀየር ሰርቨሩን ያቁሙ።",
   "BackendHostTitle": "የሰርቨር አስተናጋጅ",
   "BackendHostDescription": "ለቡድንዎ የጋራ ሰርቨሩን ያስኪዱ።",
   "BackendFolderLabel": "የሰርቨር አቃፊ",

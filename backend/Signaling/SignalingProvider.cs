@@ -31,11 +31,12 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
             (_, _, _) => { }, HostStage, queueCapacity: 128,
             datagramLog: (direction, remote, bytes) =>
             {
-                if (udp is not { Enabled: true } && !detailed.IsActive) return;
+                var step = udp?.HasRoomForStep(bytes.Length) == true;
+                if (!step && !detailed.IsActive) return;
                 var captured = bytes.ToArray();
                 endpoints.TryGetValue(remote.ToString(), out var owner);
                 var sending = direction == "backendToClient" && activeSends.TryGetValue(remote.ToString(), out var send) ? send : default;
-                udp?.Record(direction == "clientToBackend" ? "datagram_received" : "datagram_sent",
+                if (step) udp!.Record(direction == "clientToBackend" ? "datagram_received" : "datagram_sent",
                     owner.Connection, owner.Session,
                     direction == "clientToBackend" ? owner.Account ?? remote.ToString() : "backend",
                     direction == "clientToBackend" ? "backend" : owner.Account ?? remote.ToString(), sending.Id,
@@ -149,7 +150,8 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
         var wire = new WireConnection(limits: new WireLimits { MaxPacketBytes = 4096 }, retryAfter: TimeSpan.FromMilliseconds(500));
         var conversation = new SignalingConversation(options, directory, peer, connection, stage =>
         {
-            udp?.Record(stage, connection, peer.Session, peer.Account, "backend");
+            if (stage != "peer_payload_forwarded" || udp?.HasRoomForStep(0) == true)
+                udp?.Record(stage, connection, peer.Session, peer.Account, "backend");
             Milestone(stage);
             if (stage == "peer_payload_forwarded")
             {
@@ -181,7 +183,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                 if (delivery is not null && udp is { Enabled: true } && (delivery.Descriptor & 8) != 0)
                     deliveries[packet.Sequence] = delivery;
                 var origin = delivery ?? deliveries.GetValueOrDefault(packet.Sequence);
-                if (remote is not null && udp is { Enabled: true })
+                if (remote is not null && udp is { IsFullDetail: true })
                     activeSends[remote.ToString()] = (origin?.ForwardingId, packet.Sequence, packet.Attempt);
                 var sending = Stopwatch.GetTimestamp();
                 try { transport.Send(packet.Bytes.Span); }
@@ -195,7 +197,8 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                 {
                     if (remote is not null) activeSends.TryRemove(remote.ToString(), out _);
                 }
-                udp?.Record(packet.IsRetransmission ? "packet_retransmitted" : "packet_sent", connection,
+                if (packet.IsRetransmission ? udp?.HasRoom(packet.Bytes.Length) == true : udp?.HasRoomForStep(packet.Bytes.Length) == true)
+                    udp.Record(packet.IsRetransmission ? "packet_retransmitted" : "packet_sent", connection,
                     peer.Session, origin?.SenderAccount ?? "backend", peer.Account, origin?.ForwardingId,
                     new JsonObject { ["sequence"] = packet.Sequence, ["attempt"] = packet.Attempt, ["remoteAddress"] = remote?.Address.ToString(), ["remotePort"] = remote?.Port },
                     packet.Bytes, "wire_out");
@@ -239,11 +242,11 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                             ["payload"] = DetailedTrafficLog.Payload(buffer.AsSpan(0, length))
                         }, length);
                     }
-                    udp?.Record("plaintext_received", connection, peer.Session, peer.Account, "backend",
+                    if (udp?.HasRoomForStep(length) == true) udp.Record("plaintext_received", connection, peer.Session, peer.Account, "backend",
                         bytes: buffer.AsMemory(0, length), payloadKind: "wire_in");
                     received++;
                     var result = wire.Receive(buffer.AsMemory(0, length));
-                    udp?.Record("packet_parsed", connection, peer.Session, peer.Account, "backend",
+                    if (udp?.HasRoomForStep(0) == true) udp.Record("packet_parsed", connection, peer.Session, peer.Account, "backend",
                         details: new JsonObject { ["sequence"] = result.Packet.Sequence, ["isDuplicate"] = result.IsDuplicate, ["assembledApplications"] = result.Applications.Count,
                             ["bufferedFragmentCount"] = wire.BufferedFragmentCount, ["bufferedBytes"] = wire.BufferedBytes });
                     if (active)
@@ -251,7 +254,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     foreach (var sequence in result.AcknowledgedSequences)
                     {
                         deliveries.Remove(sequence, out var original);
-                        udp?.Record("packet_acknowledged", connection, peer.Session, peer.Account, "backend", original?.ForwardingId,
+                        if (udp?.HasRoomForStep(0) == true) udp.Record("packet_acknowledged", connection, peer.Session, peer.Account, "backend", original?.ForwardingId,
                             new JsonObject { ["sequence"] = sequence, ["originalSender"] = original?.SenderAccount, ["meaning"] = "transport_acknowledged_not_gameplay_processed" });
                     }
                     directory.Touch(peer.Session, peer.Account, connection);
@@ -274,7 +277,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     foreach (var application in result.Applications)
                     {
                         var forwardingId = udp is { Enabled: true } ? Guid.NewGuid().ToString("N") : null;
-                        udp?.Record("application_received", connection, peer.Session, peer.Account, "backend", forwardingId,
+                        if (udp?.HasRoomForStep(application.Body.Length) == true) udp.Record("application_received", connection, peer.Session, peer.Account, "backend", forwardingId,
                             new JsonObject { ["family"] = application.Family, ["operation"] = application.Operation, ["qualifier"] = application.Qualifier, ["routing"] = application.Routing, ["auxiliary"] = application.Auxiliary,
                                 ["completingPacketSequence"] = result.Packet.Sequence }, application.Body,
                             application.Family == 1 ? "registration" : "bytes");
@@ -292,7 +295,7 @@ public sealed class SignalingProvider(SignalingOptions options, SignalingDirecto
                     while (drained++ < 32 && directory.Dequeue(peer.Session, peer.Account, connection) is { } item)
                     {
                         if (active) timing.DeliveryQueue.AddSince(item.QueuedAt);
-                        udp?.Record("delivery_dequeued", connection, peer.Session, item.SenderAccount ?? "backend", peer.Account,
+                        if (udp?.HasRoomForStep(item.Body.Length) == true) udp.Record("delivery_dequeued", connection, peer.Session, item.SenderAccount ?? "backend", peer.Account,
                             item.ForwardingId, new JsonObject { ["family"] = item.Family, ["operation"] = item.Operation, ["qualifier"] = item.Qualifier, ["descriptor"] = item.Descriptor }, item.Body);
                         Send(wire.SendApplication(new(item.Family, item.Operation, item.Qualifier, 0, 0, item.Body), item.Descriptor), item);
                         if (active && item.ArrivedAt != 0) timing.ForwardTotal.AddSince(item.ArrivedAt);

@@ -101,7 +101,7 @@
   "RelayPorts": "PORTY 5080 / 5081",
   "UdpLoggingOnButton": "LOGI UDP: WŁ.",
   "UdpLoggingOffButton": "LOGI UDP: WYŁ.",
-  "UdpLoggingDescription": "Zapisuje ruch graczy do czytelnych plików i plików JSON w folderze logów backendu; po osiągnięciu 10 MB zaczyna się nowy plik. Ustawienie zostaje na kolejne uruchomienia. Aby je zmienić, zatrzymaj backend.",
+  "UdpLoggingDescription": "Zapisuje ruch graczy do plików JSON w folderze logów backendu; po osiągnięciu 10 MB zaczyna się nowy plik. Ustawienie zostaje na kolejne uruchomienia. Aby je zmienić, zatrzymaj backend.",
   "BackendHostTitle": "Host backendu",
   "BackendHostDescription": "Uruchom wspólny serwer dla swojej grupy.",
   "BackendFolderLabel": "FOLDER BACKENDU",

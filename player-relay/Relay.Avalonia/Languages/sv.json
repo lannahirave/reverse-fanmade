@@ -101,7 +101,7 @@
   "RelayPorts": "PORTAR 5080 / 5081",
   "UdpLoggingOnButton": "UDP-LOGGAR: PÅ",
   "UdpLoggingOffButton": "UDP-LOGGAR: AV",
-  "UdpLoggingDescription": "Loggar spelartrafiken i läsbara filer och JSON-filer i backendens mapp logs; när en fil når 10 MB påbörjas en ny. Sparas till kommande starter. Stoppa backenden för att ändra inställningen.",
+  "UdpLoggingDescription": "Loggar spelartrafiken i JSON-filer i backendens mapp logs; när en fil når 10 MB påbörjas en ny. Sparas till kommande starter. Stoppa backenden för att ändra inställningen.",
   "BackendHostTitle": "Backendvärd",
   "BackendHostDescription": "Kör den gemensamma servern för din grupp.",
   "BackendFolderLabel": "BACKENDMAPP",

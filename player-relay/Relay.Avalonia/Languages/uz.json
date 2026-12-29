@@ -101,7 +101,7 @@
   "RelayPorts": "PORTLAR 5080 / 5081",
   "UdpLoggingOnButton": "UDP LOGLARI: YONIQ",
   "UdpLoggingOffButton": "UDP LOGLARI: OʻCHIQ",
-  "UdpLoggingDescription": "Oʻyinchilar trafigini backendning logs papkasidagi oʻqiladigan va JSON fayllarga yozadi; har bir fayl 10 MB boʻlganda yangisi boshlanadi. Tanlov keyingi ishga tushirishlar uchun saqlanadi. Oʻzgartirish uchun backendni toʻxtating.",
+  "UdpLoggingDescription": "Oʻyinchilar trafigini backendning logs papkasidagi JSON fayllarga yozadi; har bir fayl 10 MB boʻlganda yangisi boshlanadi. Tanlov keyingi ishga tushirishlar uchun saqlanadi. Oʻzgartirish uchun backendni toʻxtating.",
   "BackendHostTitle": "Backend serverini ochish",
   "BackendHostDescription": "Guruhingiz uchun umumiy serverni ishga tushiring.",
   "BackendFolderLabel": "BACKEND PAPKASI",

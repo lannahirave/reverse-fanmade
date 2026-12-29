@@ -101,7 +101,7 @@
   "RelayPorts": "PRIEVADAI 5080 / 5081",
   "UdpLoggingOnButton": "UDP ŽURNALAI: ĮJUNGTA",
   "UdpLoggingOffButton": "UDP ŽURNALAI: IŠJUNGTA",
-  "UdpLoggingDescription": "Įrašo žaidėjų srautą į skaitomus ir JSON failus serverio aplanke „logs“; pasiekus 10 MB pradedamas naujas failas. Nustatymas išsaugomas kitiems paleidimams. Norėdami jį pakeisti, sustabdykite serverį.",
+  "UdpLoggingDescription": "Įrašo žaidėjų srautą į JSON failus serverio aplanke „logs“; pasiekus 10 MB pradedamas naujas failas. Nustatymas išsaugomas kitiems paleidimams. Norėdami jį pakeisti, sustabdykite serverį.",
   "BackendHostTitle": "Serverio šeimininkas",
   "BackendHostDescription": "Paleiskite bendrą serverį savo grupei.",
   "BackendFolderLabel": "SERVERIO APLANKAS",

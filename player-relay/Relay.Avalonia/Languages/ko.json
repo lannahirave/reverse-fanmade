@@ -101,7 +101,7 @@
   "RelayPorts": "포트 5080 / 5081",
   "UdpLoggingOnButton": "UDP 로그: 켜짐",
   "UdpLoggingOffButton": "UDP 로그: 꺼짐",
-  "UdpLoggingDescription": "플레이어 트래픽을 백엔드의 logs 폴더에 읽기 쉬운 파일과 JSON 파일로 기록하며, 파일이 10 MB가 되면 새 파일로 넘어갑니다. 이 설정은 다음 실행에도 유지됩니다. 설정을 바꾸려면 백엔드를 중지하세요.",
+  "UdpLoggingDescription": "플레이어 트래픽을 백엔드의 logs 폴더에 JSON 파일로 기록하며, 파일이 10 MB가 되면 새 파일로 넘어갑니다. 이 설정은 다음 실행에도 유지됩니다. 설정을 바꾸려면 백엔드를 중지하세요.",
   "BackendHostTitle": "백엔드 호스트",
   "BackendHostDescription": "그룹이 함께 쓸 공용 서버를 실행합니다.",
   "BackendFolderLabel": "백엔드 폴더",
