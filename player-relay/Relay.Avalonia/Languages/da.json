@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Svær",
   "BotSkillExpert": "Ekspert",
+  "BotSkillNightmare": "Mareridt",
   "BotCharactersLabel": "FIGURER",
   "BotCharactersTooltip": "Hver bot vælger tilfældigt en af de valgte figurer.",
   "AddBotsButton": "TILFØJ BOTS",

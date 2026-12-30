@@ -27,6 +27,7 @@
   "BotSkillNormal": "Обычный",
   "BotSkillHard": "Сложный",
   "BotSkillExpert": "Эксперт",
+  "BotSkillNightmare": "Кошмар",
   "BotCharactersLabel": "ПЕРСОНАЖИ",
   "BotCharactersTooltip": "Каждый бот случайно берёт одного из выбранных персонажей.",
   "AddBotsButton": "ДОБАВИТЬ БОТОВ",

@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normaal",
   "BotSkillHard": "Moeilijk",
   "BotSkillExpert": "Expert",
+  "BotSkillNightmare": "Nachtmerrie",
   "BotCharactersLabel": "PERSONAGES",
   "BotCharactersTooltip": "Elke bot kiest willekeurig een van de geselecteerde personages.",
   "AddBotsButton": "BOTS TOEVOEGEN",

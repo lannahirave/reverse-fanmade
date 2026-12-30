@@ -27,6 +27,7 @@
   "BotSkillNormal": "보통",
   "BotSkillHard": "어려움",
   "BotSkillExpert": "전문가",
+  "BotSkillNightmare": "악몽",
   "BotCharactersLabel": "캐릭터",
   "BotCharactersTooltip": "각 봇은 선택한 캐릭터 중 하나를 무작위로 고릅니다.",
   "AddBotsButton": "봇 추가",

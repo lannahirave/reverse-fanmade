@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Vanskelig",
   "BotSkillExpert": "Ekspert",
+  "BotSkillNightmare": "Mareritt",
   "BotCharactersLabel": "FIGURER",
   "BotCharactersTooltip": "Hver bot velger en tilfeldig av de valgte figurene.",
   "AddBotsButton": "LEGG TIL BOTTER",

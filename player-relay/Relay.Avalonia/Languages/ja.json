@@ -27,6 +27,7 @@
   "BotSkillNormal": "ノーマル",
   "BotSkillHard": "ハード",
   "BotSkillExpert": "エキスパート",
+  "BotSkillNightmare": "ナイトメア",
   "BotCharactersLabel": "キャラクター",
   "BotCharactersTooltip": "各ボットは、選択したキャラクターの中からランダムに選びます。",
   "AddBotsButton": "ボットを追加",

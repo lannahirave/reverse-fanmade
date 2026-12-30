@@ -27,6 +27,7 @@
   "BotSkillNormal": "عادي",
   "BotSkillHard": "سخته",
   "BotSkillExpert": "ماهر",
+  "BotSkillNightmare": "کابوس",
   "BotCharactersLabel": "کرکټرونه",
   "BotCharactersTooltip": "هر روبوټ له ټاکل شویو کرکټرونو څخه یو په تصادفي ډول اخلي.",
   "AddBotsButton": "روبوټونه ورزیات کړئ",

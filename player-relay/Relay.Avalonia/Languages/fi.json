@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normaali",
   "BotSkillHard": "Vaikea",
   "BotSkillExpert": "Ekspertti",
+  "BotSkillNightmare": "Painajainen",
   "BotCharactersLabel": "HAHMOT",
   "BotCharactersTooltip": "Jokainen botti valitsee satunnaisesti yhden valituista hahmoista.",
   "AddBotsButton": "LISÄÄ BOTIT",

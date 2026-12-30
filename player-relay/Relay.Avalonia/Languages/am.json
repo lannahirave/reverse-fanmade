@@ -27,6 +27,7 @@
   "BotSkillNormal": "መደበኛ",
   "BotSkillHard": "ከባድ",
   "BotSkillExpert": "ኤክስፐርት",
+  "BotSkillNightmare": "ቅዠት",
   "BotCharactersLabel": "ገፀ ባህሪያት",
   "BotCharactersTooltip": "እያንዳንዱ ቦት ከተመረጡት ገፀ ባህሪያት አንዱን በዘፈቀደ ይመርጣል።",
   "AddBotsButton": "ቦቶችን ያክሉ",

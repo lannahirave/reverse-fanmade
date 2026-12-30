@@ -27,6 +27,7 @@
   "BotSkillNormal": "Thường",
   "BotSkillHard": "Khó",
   "BotSkillExpert": "Chuyên gia",
+  "BotSkillNightmare": "Ác mộng",
   "BotCharactersLabel": "NHÂN VẬT",
   "BotCharactersTooltip": "Mỗi bot chọn ngẫu nhiên một trong các nhân vật đã chọn.",
   "AddBotsButton": "THÊM BOT",

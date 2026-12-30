@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Sulit",
   "BotSkillExpert": "Ahli",
+  "BotSkillNightmare": "Mimpi buruk",
   "BotCharactersLabel": "KARAKTER",
   "BotCharactersTooltip": "Setiap bot memilih satu karakter secara acak dari yang dipilih.",
   "AddBotsButton": "TAMBAH BOT",

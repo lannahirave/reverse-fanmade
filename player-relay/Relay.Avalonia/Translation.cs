@@ -35,6 +35,7 @@ public sealed class Translation
     public required string BotSkillNormal { get; init; }
     public required string BotSkillHard { get; init; }
     public required string BotSkillExpert { get; init; }
+    public required string BotSkillNightmare { get; init; }
     public required string BotCharactersLabel { get; init; }
     public required string BotCharactersTooltip { get; init; }
     public required string AddBotsButton { get; init; }

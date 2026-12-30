@@ -90,6 +90,7 @@ public sealed partial class BotsView : UserControl
         NormalOption.Content = text.BotSkillNormal;
         HardOption.Content = text.BotSkillHard;
         ExpertOption.Content = text.BotSkillExpert;
+        NightmareOption.Content = text.BotSkillNightmare;
         CharactersLabelText.Text = text.BotCharactersLabel;
         ToolTip.SetTip(CharactersHelp, text.BotCharactersTooltip);
         TestedText.Text = text.BotCharactersTested;
@@ -118,9 +119,12 @@ public sealed partial class BotsView : UserControl
 
     private void SetSkills(IReadOnlyList<BotSkill> available)
     {
-        var options = new[] { (BotSkill.Easy, EasyOption), (BotSkill.Normal, NormalOption), (BotSkill.Hard, HardOption), (BotSkill.Expert, ExpertOption) };
+        var options = new[] { (BotSkill.Easy, EasyOption), (BotSkill.Normal, NormalOption), (BotSkill.Hard, HardOption), (BotSkill.Expert, ExpertOption), (BotSkill.Nightmare, NightmareOption) };
         foreach (var (skill, option) in options)
+        {
             option.IsVisible = available.Contains(skill);
+            SkillGroup.ColumnDefinitions[Grid.GetColumn(option)].Width = new GridLength(option.IsVisible ? 1 : 0, GridUnitType.Star);
+        }
         if (options.Any(entry => entry.Item2 is { IsVisible: true, IsChecked: true }))
             return;
         options.First(entry => entry.Item2.IsVisible).Item2.IsChecked = true;
@@ -248,6 +252,7 @@ public sealed partial class BotsView : UserControl
     private BotSkill SelectedSkill => EasyOption.IsChecked == true ? BotSkill.Easy
         : HardOption.IsChecked == true ? BotSkill.Hard
         : ExpertOption.IsChecked == true ? BotSkill.Expert
+        : NightmareOption.IsChecked == true ? BotSkill.Nightmare
         : BotSkill.Normal;
 
     private string SkillOf(BotSkill skill) => skill switch
@@ -255,6 +260,7 @@ public sealed partial class BotsView : UserControl
         BotSkill.Easy => text.BotSkillEasy,
         BotSkill.Hard => text.BotSkillHard,
         BotSkill.Expert => text.BotSkillExpert,
+        BotSkill.Nightmare => text.BotSkillNightmare,
         _ => text.BotSkillNormal
     };
 

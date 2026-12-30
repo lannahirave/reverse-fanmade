@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Svår",
   "BotSkillExpert": "Expert",
+  "BotSkillNightmare": "Mardröm",
   "BotCharactersLabel": "KARAKTÄRER",
   "BotCharactersTooltip": "Varje bot väljer slumpmässigt en av de markerade karaktärerna.",
   "AddBotsButton": "LÄGG TILL BOTTAR",

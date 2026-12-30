@@ -27,6 +27,7 @@
   "BotSkillNormal": "عادي",
   "BotSkillHard": "صعب",
   "BotSkillExpert": "خبير",
+  "BotSkillNightmare": "كابوس",
   "BotCharactersLabel": "الشخصيات",
   "BotCharactersTooltip": "يختار كل بوت عشوائيًا إحدى الشخصيات المحددة.",
   "AddBotsButton": "إضافة البوتات",

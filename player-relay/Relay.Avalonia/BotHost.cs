@@ -26,7 +26,8 @@ public enum BotSkill
     Easy,
     Normal,
     Hard,
-    Expert
+    Expert,
+    Nightmare
 }
 
 public enum BotProblem

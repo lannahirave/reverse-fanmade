@@ -27,6 +27,7 @@
   "BotSkillNormal": "ปกติ",
   "BotSkillHard": "ยาก",
   "BotSkillExpert": "เซียน",
+  "BotSkillNightmare": "ฝันร้าย",
   "BotCharactersLabel": "ตัวละคร",
   "BotCharactersTooltip": "บอทแต่ละตัวจะสุ่มเลือกตัวละครจากที่คุณเลือกไว้",
   "AddBotsButton": "เพิ่มบอท",

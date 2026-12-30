@@ -27,6 +27,7 @@
   "BotSkillNormal": "საშუალო",
   "BotSkillHard": "რთული",
   "BotSkillExpert": "ექსპერტი",
+  "BotSkillNightmare": "კოშმარი",
   "BotCharactersLabel": "პერსონაჟები",
   "BotCharactersTooltip": "თითოეული ბოტი შემთხვევით ირჩევს ერთ-ერთ მონიშნულ პერსონაჟს.",
   "AddBotsButton": "ბოტების დამატება",

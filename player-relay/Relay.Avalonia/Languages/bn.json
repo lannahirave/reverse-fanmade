@@ -27,6 +27,7 @@
   "BotSkillNormal": "সাধারণ",
   "BotSkillHard": "কঠিন",
   "BotSkillExpert": "এক্সপার্ট",
+  "BotSkillNightmare": "দুঃস্বপ্ন",
   "BotCharactersLabel": "ক্যারেক্টার",
   "BotCharactersTooltip": "প্রতিটি বট বেছে নেওয়া ক্যারেক্টারগুলোর মধ্য থেকে এলোমেলোভাবে একটি নেয়।",
   "AddBotsButton": "বট যোগ করুন",

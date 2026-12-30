@@ -27,6 +27,7 @@
   "BotSkillNormal": "普通",
   "BotSkillHard": "困难",
   "BotSkillExpert": "专家",
+  "BotSkillNightmare": "噩梦",
   "BotCharactersLabel": "角色",
   "BotCharactersTooltip": "每个机器人会从所选角色中随机选择一个。",
   "AddBotsButton": "添加机器人",

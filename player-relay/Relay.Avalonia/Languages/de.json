@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Schwer",
   "BotSkillExpert": "Experte",
+  "BotSkillNightmare": "Albtraum",
   "BotCharactersLabel": "CHARAKTERE",
   "BotCharactersTooltip": "Jeder Bot wählt zufällig einen der ausgewählten Charaktere.",
   "AddBotsButton": "BOTS HINZUFÜGEN",

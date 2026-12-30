@@ -39,12 +39,13 @@
         </StackPanel>
         <StackPanel Grid.Column="1">
           <TextBlock x:Name="SkillLabelText" Classes="label" />
-          <UniformGrid x:Name="SkillGroup" Rows="1" Margin="0,0,-1,0">
+          <Grid x:Name="SkillGroup" ColumnDefinitions="*,*,*,*,*" Margin="0,0,1,0">
             <RadioButton x:Name="EasyOption" Classes="segment" GroupName="BotSkill" />
-            <RadioButton x:Name="NormalOption" Classes="segment" GroupName="BotSkill" IsChecked="True" />
-            <RadioButton x:Name="HardOption" Classes="segment" GroupName="BotSkill" />
-            <RadioButton x:Name="ExpertOption" Classes="segment" GroupName="BotSkill" />
-          </UniformGrid>
+            <RadioButton x:Name="NormalOption" Grid.Column="1" Classes="segment" GroupName="BotSkill" IsChecked="True" />
+            <RadioButton x:Name="HardOption" Grid.Column="2" Classes="segment" GroupName="BotSkill" />
+            <RadioButton x:Name="ExpertOption" Grid.Column="3" Classes="segment" GroupName="BotSkill" />
+            <RadioButton x:Name="NightmareOption" Grid.Column="4" Classes="segment" GroupName="BotSkill" />
+          </Grid>
         </StackPanel>
       </Grid>
 

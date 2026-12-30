@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normál",
   "BotSkillHard": "Nehéz",
   "BotSkillExpert": "Szakértő",
+  "BotSkillNightmare": "Rémálom",
   "BotCharactersLabel": "KARAKTEREK",
   "BotCharactersTooltip": "Minden bot véletlenszerűen választ egyet a kijelölt karakterek közül.",
   "AddBotsButton": "BOTOK HOZZÁADÁSA",

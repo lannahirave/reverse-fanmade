@@ -27,6 +27,7 @@
   "BotSkillNormal": "ປົກກະຕິ",
   "BotSkillHard": "ຍາກ",
   "BotSkillExpert": "ຊ່ຽວຊານ",
+  "BotSkillNightmare": "ຝັນຮ້າຍ",
   "BotCharactersLabel": "ຕົວລະຄອນ",
   "BotCharactersTooltip": "ບັອດແຕ່ລະຕົວຈະສຸ່ມເລືອກຕົວລະຄອນຈາກທີ່ທ່ານເລືອກໄວ້.",
   "AddBotsButton": "ເພີ່ມບັອດ",

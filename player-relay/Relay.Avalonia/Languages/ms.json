@@ -27,6 +27,7 @@
   "BotSkillNormal": "Biasa",
   "BotSkillHard": "Sukar",
   "BotSkillExpert": "Pakar",
+  "BotSkillNightmare": "Mimpi ngeri",
   "BotCharactersLabel": "WATAK",
   "BotCharactersTooltip": "Setiap bot memilih satu daripada watak yang dipilih secara rawak.",
   "AddBotsButton": "TAMBAH BOT",

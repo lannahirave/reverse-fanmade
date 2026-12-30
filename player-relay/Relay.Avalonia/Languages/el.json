@@ -27,6 +27,7 @@
   "BotSkillNormal": "Κανονική",
   "BotSkillHard": "Δύσκολη",
   "BotSkillExpert": "Εξπέρ",
+  "BotSkillNightmare": "Εφιάλτης",
   "BotCharactersLabel": "ΧΑΡΑΚΤΗΡΕΣ",
   "BotCharactersTooltip": "Κάθε μποτ διαλέγει τυχαία έναν από τους επιλεγμένους χαρακτήρες.",
   "AddBotsButton": "ΠΡΟΣΘΗΚΗ ΜΠΟΤ",

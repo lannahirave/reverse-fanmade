@@ -27,6 +27,7 @@
   "BotSkillNormal": "Normal",
   "BotSkillHard": "Zor",
   "BotSkillExpert": "Uzman",
+  "BotSkillNightmare": "Kâbus",
   "BotCharactersLabel": "KARAKTERLER",
   "BotCharactersTooltip": "Her bot, seçili karakterlerden birini rastgele seçer.",
   "AddBotsButton": "BOT EKLE",
